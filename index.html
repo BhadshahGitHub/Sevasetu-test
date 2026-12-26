@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>SevaSetu — Online CSC Portal · Digital Common Service Centre</title>
+  <meta name="description" content="SevaSetu is a digital Common Service Centre: government forms, certificates, bill payments with an AI document scanner, OTP-locked vault and human assisted mode." />
+  <meta name="theme-color" content="#6366f1" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="apple-touch-icon" href="icons/icon-512.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Noto+Sans+Devanagari:wght@400;600;700&display=swap" rel="stylesheet" />
+  <script>
+    /* Pre-paint theme + lang (avoids flash) */
+    (function(){try{
+      var t=localStorage.getItem('csc-theme');
+      if(!t)t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';
+      document.documentElement.dataset.theme=t;
+      document.documentElement.lang=(localStorage.getItem('csc-lang')||'en')==='hi'?'hi':'en';
+    }catch(e){}})();
+  </script>
+  <link rel="stylesheet" href="style.css" />
+  <script defer src="app.js"></script>
+</head>
+<body data-page="home">
+
+  <main class="wrap">
+    <!-- ============ HERO ============ -->
+    <section class="hero">
+      <span class="hero-eyebrow pill pill-glass reveal">
+        <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 4 5.5v5c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11v-5L12 2Z"/><path d="m8.8 11.8 2.3 2.3 4.2-4.6"/></svg>
+        <span data-en="Digital Common Service Centre · Govt forms made easy" data-hi="डिजिटल कॉमन सर्विस सेंटर · सरकारी फॉर्म अब आसान">Digital Common Service Centre · Govt forms made easy</span>
+      </span>
+      <h1 class="reveal" style="--d:80ms">
+        <span data-en="Sarkari kaam," data-hi="सरकारी काम,">Sarkari kaam,</span><br />
+        <span class="grad-text" data-en="zero tension." data-hi="ज़ीरो टेंशन.">zero tension.</span>
+      </h1>
+      <p class="sub reveal" style="--d:160ms" data-en="PAN, certificates, scholarships & bills — with an on-device AI document scanner, OTP-locked vault and real humans on call when you need help." data-hi="पैन, प्रमाण पत्र, छात्रवृत्ति व बिल — ऑन-डिवाइस AI दस्तावेज़ स्कैनर, OTP-लॉक्ड वॉल्ट और ज़रूरत पर कॉल पर असली मदद।">PAN, certificates, scholarships &amp; bills — with an on-device AI document scanner, OTP-locked vault and real humans on call when you need help.</p>
+
+      <div class="searchbar reveal" style="--d:240ms">
+        <svg class="ico lead" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+        <input id="hero-search" type="search" autocomplete="off"
+          data-en-ph="Search PAN card, income certificate, scholarship…"
+          data-hi-ph="पैन कार्ड, आय प्रमाण, छात्रवृत्ति खोजें…"
+          placeholder="Search PAN card, income certificate, scholarship…" aria-label="Search services" />
+        <button class="icon-btn" id="voice-btn" aria-label="Voice search">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M12 17v5"/></svg>
+        </button>
+      </div>
+
+      <div class="chip-row reveal" id="cat-pills" style="--d:320ms" role="group" aria-label="Categories"></div>
+
+      <div class="chip-row reveal" style="--d:380ms;margin-top:14px">
+        <button class="btn btn-teal" id="assisted-btn">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="2" y="14" width="5" height="7" rx="2"/><rect x="17" y="14" width="5" height="7" rx="2"/></svg>
+          <span data-en="Assisted Mode · Help on Call" data-hi="सहायता मोड · कॉल पर मदद">Assisted Mode · Help on Call</span>
+        </button>
+      </div>
+
+      <div class="trust-row reveal" style="--d:440ms">
+        <span class="badge badge-ok"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="3"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span data-en="OTP/PIN Locked Docs" data-hi="OTP/PIN लॉक्ड दस्तावेज़">OTP/PIN Locked Docs</span></span>
+        <span class="badge badge-info"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/></svg><span data-en="3-Day Auto-Delete" data-hi="3-दिन ऑटो-डिलीट">3-Day Auto-Delete</span></span>
+        <span class="badge badge-violet"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2h14v20l-2.3-1.5L14.4 22l-2.4-1.5L9.6 22l-2.3-1.5L5 22V2Z"/><path d="M9 7h6M9 11h6M9 15h4"/></svg><span data-en="10–15 Day Receipt Backup" data-hi="10–15 दिन रसीद बैकअप">10–15 Day Receipt Backup</span></span>
+      </div>
+    </section>
+
+    <!-- ============ LATEST / AUTO-TRENDING FORMS ============ -->
+    <section class="section" id="latest">
+      <div class="sec-head reveal">
+        <div>
+          <h2>
+            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>
+            <span data-en="Naye Aaye Forms · Latest" data-hi="नए आए फॉर्म · ताज़ा">Naye Aaye Forms · Latest</span>
+          </h2>
+          <p data-en="Auto-trending applications with closing dates — fees shown transparently, always." data-hi="समापन तिथि वाले ट्रेंडिंग आवेदन — शुल्क हमेशा पारदर्शी।">Auto-trending applications with closing dates — fees shown transparently, always.</p>
+        </div>
+        <button class="listen-btn" data-say-en="Latest forms. Six trending applications are open right now. PM-KISAN eKYC closes in 4 days. Ayushman card in 9 days. Tap select on any card to begin." data-say-hi="नए फॉर्म। इस समय छह ट्रेंडिंग आवेदन खुले हैं। पीएम-किसान ईकेवाईसी 4 दिन में बंद। आयुष्मान कार्ड 9 दिन में। शुरू करने के लिए किसी कार्ड पर चुनें दबाएँ।">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a9 9 0 0 1 0 14"/></svg>
+          <span data-en="Listen" data-hi="Suno">Listen</span>
+        </button>
+      </div>
+      <div class="forms-track" id="latest-forms"><!-- rendered by app.js --></div>
+    </section>
+
+    <!-- ============ MVP SERVICE CATALOG ============ -->
+    <section class="section" id="services">
+      <div class="sec-head reveal">
+        <div>
+          <h2>
+            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3L12 3Z"/></svg>
+            <span data-en="Everyday Services" data-hi="रोज़ की सेवाएँ">Everyday Services</span>
+          </h2>
+          <p data-en="The essentials — transparent fees, live tracking, draft approval before final submit." data-hi="ज़रूरी सेवाएँ — पारदर्शी शुल्क, लाइव ट्रैकिंग, अंतिम जमा से पहले ड्राफ्ट अनुमति।">The essentials — transparent fees, live tracking, draft approval before final submit.</p>
+        </div>
+        <button class="listen-btn" data-say-en="Everyday services. PAN card, income, caste and domicile certificates, scholarship and exam forms, bill payments, Aadhaar update, voter ID and ration card. Tap apply on any service to start." data-say-hi="रोज़ की सेवाएँ। पैन कार्ड, आय, जाति व निवास प्रमाण पत्र, छात्रवृत्ति व परीक्षा फॉर्म, बिल भुगतान, आधार अपडेट, वोटर आईडी व राशन कार्ड। शुरू करने हेतु आवेदन दबाएँ।">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a9 9 0 0 1 0 14"/></svg>
+          <span data-en="Listen" data-hi="Suno">Listen</span>
+        </button>
+      </div>
+      <div class="grid cols-3" id="service-grid"><!-- rendered by app.js --></div>
+
+      <article class="custom-card glass lift mt18 reveal">
+        <span class="svc-icon g-violet" style="margin:0 auto">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
+        </span>
+        <h3 style="font-size:18px;font-weight:800" data-en="Not listed? Request a custom form" data-hi="सूची में नहीं? कस्टम फॉर्म मांगें">Not listed? Request a custom form</h3>
+        <p class="muted" style="max-width:440px;font-size:13.5px" data-en="Any government form, any department — tell us and our operators will fetch, verify and add it within 48 hours." data-hi="कोई भी सरकारी फॉर्म, किसी भी विभाग का — बताइए, हमारे ऑपरेटर 48 घंटे में जोड़ देंगे।">Any government form, any department — tell us and our operators will fetch, verify and add it within 48 hours.</p>
+        <button class="btn btn-primary" id="custom-form-btn">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4 20-7Z"/><path d="M22 2 11 13"/></svg>
+          <span data-en="Request Custom Form" data-hi="कस्टम फॉर्म मांगें">Request Custom Form</span>
+        </button>
+      </article>
+    </section>
+
+    <!-- ============ HOW IT WORKS + PRIVACY SHIELD ============ -->
+    <section class="section" id="how">
+      <div class="sec-head reveal">
+        <div>
+          <h2>
+            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 4 5.5v5c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11v-5L12 2Z"/><path d="m8.8 11.8 2.3 2.3 4.2-4.6"/></svg>
+            <span data-en="How It Works & Privacy Shield" data-hi="कैसे काम करता है व प्राइवेसी शील्ड">How It Works &amp; Privacy Shield</span>
+          </h2>
+          <p data-en="Five calm steps — your documents never leave your control." data-hi="पाँच आसान चरण — आपके दस्तावेज़ हमेशा आपके नियंत्रण में।">Five calm steps — your documents never leave your control.</p>
+        </div>
+      </div>
+      <div class="steps-strip">
+        <div class="step-cell glass lift reveal" style="--d:0ms"><span class="num">1</span><h4 data-en="Pick a service" data-hi="सेवा चुनें">Pick a service</h4><p data-en="Search or ask on call — assisted mode is free." data-hi="खोजें या कॉल पर पूछें — सहायता मोड मुफ्त।">Search or ask on call — assisted mode is free.</p></div>
+        <div class="step-cell glass lift reveal" style="--d:70ms"><span class="num">2</span><h4 data-en="AI scans your docs" data-hi="AI दस्तावेज़ स्कैन करे">AI scans your docs</h4><p data-en="On-device guidance: light, glare, size — auto-fixed." data-hi="ऑन-डिवाइस गाइडेंस: रोशनी, ग्लेयर, साइज़ — ऑटो-फिक्स।">On-device guidance: light, glare, size — auto-fixed.</p></div>
+        <div class="step-cell glass lift reveal" style="--d:140ms"><span class="num">3</span><h4 data-en="OTP-locked vault" data-hi="OTP-लॉक्ड वॉल्ट">OTP-locked vault</h4><p data-en="Docs open only with your live OTP, auto-delete in 3 days." data-hi="दस्तावेज़ केवल आपके लाइव OTP से खुलते हैं, 3 दिन में ऑटो-डिलीट।">Docs open only with your live OTP, auto-delete in 3 days.</p></div>
+        <div class="step-cell glass lift reveal" style="--d:210ms"><span class="num">4</span><h4 data-en="Approve draft, done" data-hi="ड्राफ्ट स्वीकारें, पूर्ण">Approve draft, done</h4><p data-en="You approve the draft before final submit. Receipt stored 10–15 days." data-hi="अंतिम जमा से पहले ड्राफ्ट आप स्वीकारते हैं। रसीद 10–15 दिन सहेजी जाती है।">You approve the draft before final submit. Receipt stored 10–15 days.</p></div>
+      </div>
+      <div class="shield-card glass mt18 reveal">
+        <span class="shield-ico">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 11a3 3 0 0 0-3 3c0 2.5-.5 4.5-1.5 6M12 11a3 3 0 0 1 3 3c0 2 0 4-.3 5.5"/><path d="M5 10a7 7 0 0 1 14 0c0 1.5 0 3-.1 4.5M8.5 5.4A7 7 0 0 0 5 10M12 7a4 4 0 0 0-4 4c0 2.5-.6 5-1.7 7M12 7a4 4 0 0 1 4 4c0 2-.1 4-.4 5.8M12 7V5.5"/></svg>
+        </span>
+        <div class="grow" style="min-width:240px">
+          <b style="font-size:15.5px" data-en="Biometric note" data-hi="बायोमेट्रिक नोट">Biometric note</b>
+          <p class="muted" style="font-size:13px" data-en="For UIDAI / government biometric tasks (Aadhaar eKYC, fingerprint), an STQC-certified external scanner is mandatory at the centre. Our on-device AI scanner handles photos & documents only." data-hi="UIDAI / सरकारी बायोमेट्रिक कार्यों (आधार ईकेवाईसी, फिंगरप्रिंट) हेतु केंद्र पर STQC-प्रमाणित बाह्य स्कैनर अनिवार्य है। हमारा ऑन-डिवाइस AI स्कैनर केवल फोटो व दस्तावेज़ संभालता है।">For UIDAI / government biometric tasks (Aadhaar eKYC, fingerprint), an STQC-certified external scanner is mandatory at the centre. Our on-device AI scanner handles photos &amp; documents only.</p>
+        </div>
+        <div class="row" style="gap:8px;flex-wrap:wrap">
+          <span class="badge badge-ok"><span data-en="OTP/PIN Locked" data-hi="OTP/PIN लॉक्ड">OTP/PIN Locked</span></span>
+          <span class="badge badge-info"><span data-en="3-Day Auto-Delete" data-hi="3-दिन ऑटो-डिलीट">3-Day Auto-Delete</span></span>
+          <span class="badge badge-violet"><span data-en="10–15 Day Receipts" data-hi="10–15 दिन रसीदें">10–15 Day Receipts</span></span>
+        </div>
+      </div>
+    </section>
+  </main>
+  <script src="site-config.js"></script>
+  <script src="firebase-config.js"></script>
+  <script type="module" src="firebase-bridge.js"></script>
+</body>
+</html>

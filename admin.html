@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Admin Master Dashboard · SevaSetu CSC</title>
+  <meta name="description" content="Owner console: KPIs, latest-forms publishing, operator management, finance reports, security audit logs and the unified requests inbox." />
+  <meta name="theme-color" content="#6366f1" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="apple-touch-icon" href="icons/icon-512.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Noto+Sans+Devanagari:wght@400;600;700&display=swap" rel="stylesheet" />
+  <script>(function(){try{var t=localStorage.getItem('csc-theme');if(!t)t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t;document.documentElement.lang=(localStorage.getItem('csc-lang')||'en')==='hi'?'hi':'en';}catch(e){}})();</script>
+  <link rel="stylesheet" href="style.css" />
+  <script defer src="app.js"></script>
+</head>
+<body data-page="admin">
+
+  <main class="wrap" id="admin-root" style="padding-top:calc(var(--nav-h) + 46px)">
+
+    <!-- ===== Admin header ===== -->
+    <section class="glass card mb18 reveal" style="padding:24px">
+      <div class="row between" style="flex-wrap:wrap;gap:14px">
+        <div class="row" style="gap:14px">
+          <span class="avatar g-violet" style="width:52px;height:52px;border-radius:19px;font-size:15px">AD</span>
+          <div>
+            <div class="row" style="gap:8px;flex-wrap:wrap">
+              <h1 style="font-size:clamp(1.2rem,3.4vw,1.55rem);font-weight:800;letter-spacing:-.02em" data-en="Owner Console" data-hi="मालिक कंसोल">Owner Console</h1>
+              <span class="badge badge-violet">ADMIN</span>
+            </div>
+            <p class="tiny" data-en="Full access · forms, operators, finance & security" data-hi="पूर्ण एक्सेस · फॉर्म, ऑपरेटर, वित्त व सुरक्षा">Full access · forms, operators, finance &amp; security</p>
+          </div>
+        </div>
+        <div class="row" style="gap:8px;flex-wrap:wrap">
+          <button class="listen-btn" data-say-en="Owner console. Forty six active forms, eight pending reviews, eighty four thousand rupees revenue this month. Three auto-fetched forms await verification before publishing." data-say-hi="मालिक कंसोल। 46 सक्रिय फॉर्म, 8 लंबित समीक्षाएँ, इस माह 84 हज़ार रुपये आय। प्रकाशन से पहले तीन ऑटो-फेच फॉर्म सत्यापन की प्रतीक्षा में।">
+            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a9 9 0 0 1 0 14"/></svg>
+            <span data-en="Listen" data-hi="Suno">Listen</span>
+          </button>
+          <button class="btn btn-danger btn-sm" id="force-lock"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m5.6 5.6 12.8 12.8"/></svg><span data-en="Force Lock All" data-hi="सब फोर्स लॉक">Force Lock All</span></button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== KPI cards ===== -->
+    <section class="grid cols-4 mb18" id="kpis"><!-- rendered by app.js --></section>
+
+    <div class="grid cols-2" style="align-items:start;gap:18px">
+      <div class="grid" style="gap:18px;align-content:start">
+
+        <!-- ===== Latest forms management ===== -->
+        <section class="glass card reveal">
+          <div class="row between mb18" style="flex-wrap:wrap;gap:10px">
+            <div>
+              <h2 style="font-size:17px;font-weight:800" data-en="Latest Forms Management" data-hi="नवीनतम फॉर्म प्रबंधन">Latest Forms Management</h2>
+              <p class="tiny" data-en="Auto-fetched pending_review · verify fee, date & docs → publish to top" data-hi="ऑटो-फेच pending_review · शुल्क, तिथि व दस्तावेज़ सत्यापित → टॉप पर प्रकाशित">Auto-fetched pending_review · verify → publish to top</p>
+            </div>
+            <span class="badge badge-warn mono" id="pending-count">3 pending</span>
+          </div>
+          <div class="grid" style="gap:14px" id="forms-admin"><!-- rendered by app.js --></div>
+          <div class="divider"><span data-en="Live on home" data-hi="होम पर लाइव">Live on home</span></div>
+          <div class="grid" style="gap:9px" id="published-forms"><!-- rendered by app.js --></div>
+        </section>
+
+        <!-- ===== Security & audit ===== -->
+        <section class="glass card reveal">
+          <div class="row between mb12" style="flex-wrap:wrap;gap:10px">
+            <h2 style="font-size:17px;font-weight:800" data-en="Security & Audit Logs" data-hi="सुरक्षा व ऑडिट लॉग">Security &amp; Audit Logs</h2>
+            <span class="badge badge-ok"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 4 5.5v5c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11v-5L12 2Z"/><path d="m8.8 11.8 2.3 2.3 4.2-4.6"/></svg><span data-en="All systems normal" data-hi="सभी सिस्टम सामान्य">All systems normal</span></span>
+          </div>
+          <div id="security-log"><!-- rendered by app.js --></div>
+        </section>
+      </div>
+
+      <div class="grid" style="gap:18px;align-content:start">
+
+        <!-- ===== Operator management ===== -->
+        <section class="glass card reveal" style="--d:60ms">
+          <div class="row between mb12" style="flex-wrap:wrap;gap:10px">
+            <div>
+              <h2 style="font-size:17px;font-weight:800" data-en="Operator Management" data-hi="ऑपरेटर प्रबंधन">Operator Management</h2>
+              <p class="tiny" data-en="Workload, ratings & instant suspend" data-hi="वर्कलोड, रेटिंग व तुरंत निलंबन">Workload, ratings &amp; instant suspend</p>
+            </div>
+            <button class="btn btn-primary btn-xs" id="add-operator"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg><span data-en="Add" data-hi="जोड़ें">Add</span></button>
+          </div>
+          <div style="overflow-x:auto">
+            <table class="tbl" id="ops-table">
+              <thead><tr>
+                <th data-en="Operator" data-hi="ऑपरेटर">Operator</th>
+                <th data-en="Load" data-hi="लोड">Load</th>
+                <th data-en="Rating" data-hi="रेटिंग">Rating</th>
+                <th data-en="Access" data-hi="एक्सेस">Access</th>
+              </tr></thead>
+              <tbody><!-- rendered by app.js --></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- ===== Master task queue / reassign ===== -->
+        <section class="glass card reveal" style="--d:90ms">
+          <h2 class="mb12" style="font-size:17px;font-weight:800" data-en="Master Queue · Reassign" data-hi="मास्टर कतार · पुनः आवंटन">Master Queue · Reassign</h2>
+          <div style="overflow-x:auto">
+            <table class="tbl">
+              <thead><tr><th data-en="Task" data-hi="कार्य">Task</th><th data-en="Due" data-hi="देय">Due</th><th data-en="Assignee" data-hi="आवंटित">Assignee</th></tr></thead>
+              <tbody id="master-queue-body"><tr><td colspan="3" class="tiny muted center" style="padding:14px;">Live requests upar panel me load honge.</td></tr></tbody>
+            </table>
+          </div>
+        </section>
+
+        
+        <!-- ===== Service & Price Controls (Live Firestore) ===== -->
+        <section class="glass card reveal" id="service-price-panel">
+          <div class="row between mb12" style="flex-wrap:wrap;gap:10px">
+            <div>
+              <h2 style="font-size:17px;font-weight:800" data-en="Services & Price Controls" data-hi="सेवाएँ व शुल्क नियंत्रण">Services &amp; Price Controls</h2>
+              <p class="tiny" data-en="Edit Govt Fee, Service Charge & visibility live" data-hi="सरकारी शुल्क, सेवा शुल्क और दृश्यता लाइव बदलें">Edit Govt Fee, Service Charge &amp; visibility live</p>
+            </div>
+            <button class="btn btn-primary btn-xs" id="fb-add-service" type="button">+ Add Service</button>
+          </div>
+          <div class="grid" style="gap:10px" id="svc-price-list">
+            <div class="tiny muted" style="padding:8px;">Loading services…</div>
+          </div>
+        </section>
+
+        <!-- ===== Finance ===== -->
+        <section class="glass card reveal" style="--d:120ms">
+          <div class="row between mb12" style="flex-wrap:wrap;gap:10px">
+            <div>
+              <h2 style="font-size:17px;font-weight:800" data-en="Finance · Feb" data-hi="वित्त · फरवरी">Finance · Feb</h2>
+              <p class="tiny" data-en="Daily earnings & operator payouts" data-hi="दैनिक आय व ऑपरेटर भुगतान">Daily earnings &amp; operator payouts</p>
+            </div>
+            <span class="badge badge-ok mono">₹0 <span data-en="Live" data-hi="लाइव">Live</span></span>
+          </div>
+          <div class="bars" id="finance-bars"><!-- rendered by app.js --></div>
+          <div class="bars-labels mb18" id="finance-labels"></div>
+          <div style="overflow-x:auto">
+            <table class="tbl" id="payouts">
+              <thead><tr><th data-en="Payout" data-hi="भुगतान">Payout</th><th>₹</th><th data-en="Mode" data-hi="माध्यम">Mode</th><th data-en="Status" data-hi="स्थिति">Status</th></tr></thead>
+              <tbody><!-- rendered by app.js --></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <!-- ===== Requests & suggestions inbox ===== -->
+    <section class="section">
+      <div class="sec-head reveal">
+        <div>
+          <h2><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5.1 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.7 4H7.3a2 2 0 0 0-1.8 1.1Z"/></svg><span data-en="Requests & Suggestions Inbox" data-hi="अनुरोध व सुझाव इनबॉक्स">Requests &amp; Suggestions Inbox</span></h2>
+          <p data-en="Unified user + operator submissions · cycle status: open → reviewed → planned → resolved" data-hi="यूज़र + ऑपरेटर एकीकृत · स्थिति: open → reviewed → planned → resolved">Unified user + operator submissions · cycle status: open → reviewed → planned → resolved</p>
+        </div>
+        <div class="chip-row" id="inbox-filters">
+          <button class="chip on" data-f="all" data-en="All" data-hi="सभी">All</button>
+          <button class="chip" data-f="user" data-en="Users" data-hi="यूज़र">Users</button>
+          <button class="chip" data-f="operator" data-en="Operators" data-hi="ऑपरेटर">Operators</button>
+        </div>
+      </div>
+      <div class="grid cols-2" id="inbox"><!-- rendered by app.js --></div>
+    </section>
+  </main>
+  <script src="site-config.js"></script>
+  <script src="firebase-config.js"></script>
+  <script type="module" src="firebase-bridge.js"></script>
+</body>
+</html>

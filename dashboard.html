@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>My Dashboard · SevaSetu CSC</title>
+  <meta name="description" content="Track orders, unlock your OTP-locked document vault, approve drafts and download receipts — your SevaSetu customer dashboard." />
+  <meta name="theme-color" content="#6366f1" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="apple-touch-icon" href="icons/icon-512.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Noto+Sans+Devanagari:wght@400;600;700&display=swap" rel="stylesheet" />
+  <script>(function(){try{var t=localStorage.getItem('csc-theme');if(!t)t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t;document.documentElement.lang=(localStorage.getItem('csc-lang')||'en')==='hi'?'hi':'en';}catch(e){}})();</script>
+  <link rel="stylesheet" href="style.css" />
+  <script defer src="app.js"></script>
+</head>
+<body data-page="dashboard">
+
+  <main class="wrap" id="dash-root" style="padding-top:calc(var(--nav-h) + 46px)">
+
+    <!-- ===== Greeting header ===== -->
+    <section class="glass card mb18 reveal" style="padding:24px">
+      <div class="row between" style="flex-wrap:wrap;gap:14px">
+        <div class="row" style="gap:14px">
+          <span class="avatar g-indigo" style="width:52px;height:52px;border-radius:19px;font-size:17px">AK</span>
+          <div>
+            <h1 style="font-size:clamp(1.2rem,3.4vw,1.55rem);font-weight:800;letter-spacing:-.02em" id="dash-user-name" data-en="Namaste" data-hi="नमस्ते">Namaste</h1>
+            <p class="tiny" data-en="Customer · KYC verified · Balrampur, UP" data-hi="ग्राहक · KYC सत्यापित · बलरामपुर, उ.प्र.">Customer · KYC verified · Balrampur, UP</p>
+          </div>
+        </div>
+        <div class="row" style="gap:8px;flex-wrap:wrap">
+          <span class="badge badge-ok"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="3"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span data-en="OTP/PIN Locked" data-hi="OTP/PIN लॉक्ड">OTP/PIN Locked</span></span>
+          <button class="listen-btn" data-say-en="Your dashboard. Two active requests. Your PAN card draft is ready for approval. Income certificate is processing. Vault documents unlock with your PIN." data-say-hi="आपका डैशबोर्ड। दो सक्रिय अनुरोध। पैन कार्ड ड्राफ्ट स्वीकृति हेतु तैयार। आय प्रमाण प्रोसेस में। वॉल्ट दस्तावेज़ PIN से खुलते हैं।">
+            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a9 9 0 0 1 0 14"/></svg>
+            <span data-en="Listen" data-hi="Suno">Listen</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <div class="grid cols-2" style="align-items:start;gap:18px">
+      <div class="grid" style="gap:18px;align-content:start">
+
+        <!-- ===== Active requests + trackers ===== -->
+        <section>
+          <div class="sec-head reveal">
+            <div>
+              <h2><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 8-6-16-3 8H2"/></svg><span data-en="Your Requests" data-hi="आपके अनुरोध">Your Requests</span></h2>
+              <p data-en="Live order-style tracking · approve drafts before final submit" data-hi="लाइव ऑर्डर-ट्रैकिंग · अंतिम जमा से पहले ड्राफ्ट स्वीकारें">Live order-style tracking · approve drafts before final submit</p>
+            </div>
+            <a class="btn btn-glass btn-sm" href="request.html"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg><span data-en="New" data-hi="नया">New</span></a>
+          </div>
+          <div class="grid" style="gap:14px" id="active-requests"><!-- rendered by app.js --></div>
+        </section>
+
+        <!-- ===== Document access audit log ===== -->
+        <section class="glass card reveal">
+          <h2 class="mb12" style="font-size:17px;font-weight:800" data-en="Document Access Audit Log" data-hi="दस्तावेज़ एक्सेस ऑडिट लॉग">Document Access Audit Log</h2>
+          <div id="audit-log"><!-- rendered by app.js --></div>
+        </section>
+      </div>
+
+      <div class="grid" style="gap:18px;align-content:start">
+
+        <!-- ===== Session OTP/PIN + panic lock ===== -->
+        <section class="glass card session-card reveal" style="--d:70ms" id="session-card"><!-- rendered by app.js --></section>
+
+        <!-- ===== Document vault ===== -->
+        <section>
+          <div class="sec-head reveal" style="--d:100ms">
+            <div>
+              <h2><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="3"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span data-en="Reusable Vault" data-hi="पुन: उपयोग वॉल्ट">Reusable Vault</span></h2>
+              <p data-en="Unlock once — reuse across every form" data-hi="एक बार अनलॉक — हर फॉर्म में उपयोग">Unlock once — reuse across every form</p>
+            </div>
+          </div>
+          <div class="grid cols-2" id="vault"><!-- rendered by app.js --></div>
+        </section>
+
+        <!-- ===== Request / suggestion entry ===== -->
+        <section class="glass card reveal tinted" id="feedback" style="--d:130ms;text-align:center">
+          <span class="svc-icon g-violet" style="margin:0 auto 12px"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5.1 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.7 4H7.3a2 2 0 0 0-1.8 1.1Z"/></svg></span>
+          <h2 style="font-size:17px;font-weight:800" data-en="Need a new service or form?" data-hi="नई सेवा या फॉर्म चाहिए?">Need a new service or form?</h2>
+          <p class="muted mt6 mb18" style="font-size:13px" data-en="Suggest services, report issues — admin replies within 48 hours." data-hi="सेवाएँ सुझाएँ, समस्याएँ बताएँ — एडमिन 48 घंटे में जवाब देता है।">Suggest services, report issues — admin replies within 48 hours.</p>
+          <button class="btn btn-primary" id="dash-feedback">
+            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4 20-7Z"/><path d="M22 2 11 13"/></svg>
+            <span data-en="Request / Suggestion" data-hi="अनुरोध / सुझाव">Request / Suggestion</span>
+          </button>
+        </section>
+      </div>
+    </div>
+  </main>
+  <script src="site-config.js"></script>
+  <script src="firebase-config.js"></script>
+  <script type="module" src="firebase-bridge.js"></script>
+</body>
+</html>

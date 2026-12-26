@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Operator Dashboard · SevaSetu CSC</title>
+  <meta name="description" content="Operator work console: deadline-sorted task queue, session-locked document viewer, one-click actions and masked customer communication." />
+  <meta name="theme-color" content="#6366f1" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="apple-touch-icon" href="icons/icon-512.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Noto+Sans+Devanagari:wght@400;600;700&display=swap" rel="stylesheet" />
+  <script>(function(){try{var t=localStorage.getItem('csc-theme');if(!t)t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t;document.documentElement.lang=(localStorage.getItem('csc-lang')||'en')==='hi'?'hi':'en';}catch(e){}})();</script>
+  <link rel="stylesheet" href="style.css" />
+  <script defer src="app.js"></script>
+</head>
+<body data-page="operator">
+
+  <main class="wrap" id="op-root" style="padding-top:calc(var(--nav-h) + 46px)">
+
+    <!-- ===== Operator header ===== -->
+    <section class="glass card mb18 reveal" style="padding:24px">
+      <div class="row between" style="flex-wrap:wrap;gap:14px">
+        <div class="row" style="gap:14px">
+          <span class="avatar g-teal" style="width:52px;height:52px;border-radius:19px;font-size:16px">RS</span>
+          <div>
+            <div class="row" style="gap:8px;flex-wrap:wrap">
+              <h1 style="font-size:clamp(1.2rem,3.4vw,1.55rem);font-weight:800;letter-spacing:-.02em" id="op-user-name">Operator Console</h1>
+              <span class="badge badge-ok mono" id="op-user-id">LIVE</span>
+            </div>
+            <p class="tiny" data-en="Operator · work-only access · no business revenue shown" data-hi="ऑपरेटर · केवल-कार्य एक्सेस · बिज़नेस आय नहीं दिखती">Operator · work-only access · no business revenue shown</p>
+          </div>
+        </div>
+        <div class="row" style="gap:8px;flex-wrap:wrap">
+          <span class="hud-chip" style="background:var(--glass-2);border-color:var(--stroke);color:var(--ink-2)"><span class="rec-dot"></span><span data-en="Shift live" data-hi="शिफ्ट लाइव">Shift live</span> · <b class="mono">04:12:36</b></span>
+          <button class="listen-btn" data-say-en="Operator console. Six tasks in queue, sorted by deadline. The PAN card draft is due in 5 hours. Use the locked viewer to check documents — it auto-locks in twenty minutes." data-say-hi="ऑपरेटर कंसोल। कतार में छह कार्य, डेडलाइन क्रम से। पैन ड्राफ्ट 5 घंटे में देय। दस्तावेज़ हेतु लॉक्ड व्यूअर उपयोग करें — बीस मिनट में ऑटो-लॉक।">
+            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a9 9 0 0 1 0 14"/></svg>
+            <span data-en="Listen" data-hi="Suno">Listen</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <div class="grid cols-2" style="align-items:start;gap:18px">
+      <div class="grid" style="gap:18px;align-content:start">
+
+        <!-- ===== Task queue ===== -->
+        <section>
+          <div class="sec-head reveal">
+            <div>
+              <h2><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 6 1.5 1.5L7 5M3 12l1.5 1.5L7 11M3 18l1.5 1.5L7 17"/><path d="M11 6h10M11 12h10M11 18h10"/></svg><span data-en="Assigned Task Queue" data-hi="सौंपी गई कार्य-कतार">Assigned Task Queue</span></h2>
+              <p data-en="Auto-sorted by deadline urgency" data-hi="डेडलाइन ज़रूरत के क्रम में">Auto-sorted by deadline urgency</p>
+            </div>
+            <span class="badge badge-warn"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span class="mono">6</span>&nbsp;<span data-en="open" data-hi="खुले">open</span></span>
+          </div>
+          <div class="grid" style="gap:14px" id="task-queue"><!-- rendered by app.js --></div>
+        </section>
+      </div>
+
+      <div class="grid" style="gap:18px;align-content:start">
+
+        <!-- ===== Personal stats ===== -->
+        <section class="grid cols-2" style="gap:12px" id="op-stats"><!-- rendered by app.js --></section>
+
+        <!-- ===== Masked communication panel ===== -->
+        <section class="glass card reveal" style="--d:80ms" id="comms-panel">
+          <h2 class="mb12" style="font-size:17px;font-weight:800" data-en="Customer Communication" data-hi="ग्राहक संचार">Customer Communication</h2>
+          <p class="tiny mb18" data-en="Numbers stay masked — routed via privacy bridge" data-hi="नंबर मास्क्ड रहते हैं — प्राइवेसी ब्रिज द्वारा">Numbers stay masked — routed via privacy bridge</p>
+          <div class="grid" style="gap:9px">
+            <button class="pay-opt" data-comm="call"><span class="p-ico"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3 19.5 19.5 0 0 1-6-6 19.8 19.8 0 0 1-3-8.7A2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 2 .7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.2a2 2 0 0 1 2.1-.5c.9.3 1.9.6 2.8.7a2 2 0 0 1 1.7 2Z"/></svg></span><div class="grow" style="text-align:left"><b style="font-size:14px" data-en="Masked Call" data-hi="मास्क्ड कॉल">Masked Call</b><p class="tiny">+91 98XXX-XXX21 → bridge</p></div></button>
+            <button class="pay-opt" data-comm="wa"><span class="p-ico"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-8.5 8.4c-1.5 0-3-.4-4.2-1L3 20l1.1-5.3A8.4 8.4 0 1 1 21 11.5Z"/></svg></span><div class="grow" style="text-align:left"><b style="font-size:14px">WhatsApp</b><p class="tiny" data-en="Template: doc reminder" data-hi="टेम्पलेट: दस्तावेज़ रिमाइंडर">Template: doc reminder</p></div></button>
+            <button class="pay-opt" data-comm="cb"><span class="p-ico"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M8 2v4m8-4v4M3 9h18"/></svg></span><div class="grow" style="text-align:left"><b style="font-size:14px" data-en="Scheduled Callback" data-hi="निर्धारित कॉलबैक">Scheduled Callback</b><p class="tiny" data-en="Next slot 5:30 PM today" data-hi="अगला स्लॉट आज 5:30 बजे">Next slot 5:30 PM today</p></div></button>
+          </div>
+        </section>
+
+        <!-- ===== Feedback ===== -->
+        <section class="glass card tinted reveal" style="--d:120ms;text-align:center">
+          <span class="svc-icon g-indigo" style="margin:0 auto 12px"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4 20-7Z"/><path d="M22 2 11 13"/></svg></span>
+          <h2 style="font-size:16.5px;font-weight:800" data-en="Report errors · suggest forms" data-hi="त्रुटि बताएँ · फॉर्म सुझाएँ">Report errors · suggest forms</h2>
+          <p class="muted mt6 mb18" style="font-size:13px" data-en="Portal bugs, new form ideas, workflow improvements — straight to admin." data-hi="पोर्टल बग, नए फॉर्म आइडिया, वर्कफ़्लो सुझाव — सीधे एडमिन को।">Portal bugs, new form ideas, workflow improvements — straight to admin.</p>
+          <button class="btn btn-primary" id="op-feedback"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4 20-7Z"/><path d="M22 2 11 13"/></svg><span data-en="Request / Suggestion" data-hi="अनुरोध / सुझाव">Request / Suggestion</span></button>
+        </section>
+      </div>
+    </div>
+  </main>
+  <script src="site-config.js"></script>
+  <script src="firebase-config.js"></script>
+  <script type="module" src="firebase-bridge.js"></script>
+</body>
+</html>

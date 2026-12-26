@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Service Request + AI Document Scanner · SevaSetu CSC</title>
+  <meta name="description" content="Request a government service with the 5-step smart on-device AI document scanner — presets, live guidance, auto-capture, clean & merge, compress & attach." />
+  <meta name="theme-color" content="#6366f1" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="apple-touch-icon" href="icons/icon-512.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Noto+Sans+Devanagari:wght@400;600;700&display=swap" rel="stylesheet" />
+  <script>(function(){try{var t=localStorage.getItem('csc-theme');if(!t)t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t;document.documentElement.lang=(localStorage.getItem('csc-lang')||'en')==='hi'?'hi':'en';}catch(e){}})();</script>
+  <link rel="stylesheet" href="style.css" />
+  <script defer src="app.js"></script>
+</head>
+<body data-page="request">
+
+  <main class="wrap" id="request-root" style="padding-top:calc(var(--nav-h) + 46px)">
+
+    <!-- ===== Selected service header ===== -->
+    <section class="req-head glass mb18 reveal" id="req-header"><!-- rendered by app.js --></section>
+
+    <div class="grid cols-2" style="align-items:start;gap:18px">
+      <div class="grid" style="gap:18px;align-content:start">
+
+        <!-- ===== Smart checklist ===== -->
+        <section class="glass card reveal" style="--d:60ms">
+          <div class="row between mb18" style="flex-wrap:wrap;gap:10px">
+            <div>
+              <h2 style="font-size:17px;font-weight:800" data-en="Smart Document Checklist" data-hi="स्मार्ट दस्तावेज़ चेकलिस्ट">Smart Document Checklist</h2>
+              <p class="tiny" data-en="Exact format & KB limits per document" data-hi="प्रत्येक दस्तावेज़ का सटीक फॉर्मेट व KB सीमा">Exact format &amp; KB limits per document</p>
+            </div>
+            <button class="listen-btn" data-say-en="Document checklist. Scan each pending document with the AI scanner. It auto-fixes light, glare and size." data-say-hi="दस्तावेज़ चेकलिस्ट। प्रत्येक दस्तावेज़ को AI स्कैनर से स्कैन करें। यह रोशनी, ग्लेयर व साइज़ अपने आप ठीक करता है।">
+              <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a9 9 0 0 1 0 14"/></svg>
+              <span data-en="Listen" data-hi="Suno">Listen</span>
+            </button>
+          </div>
+          <ul class="grid" style="gap:10px" id="checklist"><!-- rendered by app.js --></ul>
+        </section>
+
+        <!-- ===== 5-step AI scanner ===== -->
+        <section class="glass card reveal" style="--d:120ms" id="scanner-card">
+          <div class="row between mb18" style="flex-wrap:wrap;gap:10px">
+            <div>
+              <h2 style="font-size:17px;font-weight:800" data-en="5-Step Smart AI Scanner" data-hi="5-चरण स्मार्ट AI स्कैनर">5-Step Smart AI Scanner</h2>
+              <p class="tiny" data-en="On-device · OpenCV.js / TensorFlow.js ready workspace" data-hi="ऑन-डिवाइस · OpenCV.js / TensorFlow.js कार्यक्षेत्र">On-device · OpenCV.js / TensorFlow.js ready workspace</p>
+            </div>
+            <span class="badge badge-violet"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3M3 12h18"/></svg><span id="wiz-title">Choose preset</span></span>
+          </div>
+
+          <nav class="wiz-nav" aria-label="Scanner steps">
+            <span class="glider"></span>
+            <button data-goto="1" class="on"><span class="n">1</span><span data-en="Preset" data-hi="प्रीसेट">Preset</span></button>
+            <button data-goto="2"><span class="n">2</span><span data-en="Guide" data-hi="गाइड">Guide</span></button>
+            <button data-goto="3"><span class="n">3</span><span data-en="Camera" data-hi="कैमरा">Camera</span></button>
+            <button data-goto="4"><span class="n">4</span><span data-en="Clean" data-hi="क्लीन">Clean</span></button>
+            <button data-goto="5"><span class="n">5</span><span data-en="Output" data-hi="आउटपुट">Output</span></button>
+          </nav>
+
+          <!-- Step 1 · preset selection -->
+          <div class="wiz-panel on" data-step="1">
+            <p class="muted mb18" style="font-size:13.5px" data-en="Pick the document type — targets (KB / DPI) auto-set." data-hi="दस्तावेज़ प्रकार चुनें — लक्ष्य (KB / DPI) अपने आप सेट।">Pick the document type — targets (KB / DPI) auto-set.</p>
+            <div class="preset-grid mb18" id="preset-grid"></div>
+            <button class="btn btn-primary btn-block" id="to-step2">
+              <span data-en="Start Guided Scan" data-hi="गाइडेड स्कैन शुरू करें">Start Guided Scan</span>
+              <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
+            </button>
+          </div>
+
+          <!-- Step 2 · live guidance -->
+          <div class="wiz-panel" data-step="2">
+            <div class="guide-bar mb18">
+              <span class="glow-dot"></span>
+              <div class="grow">
+                <p class="tiny" data-en="Live caption · Hindi + English" data-hi="लाइव कैप्शन · हिंदी + अंग्रेज़ी">Live caption · Hindi + English</p>
+                <p class="guide-caption" id="guide-caption">Hold the document flat…</p>
+              </div>
+              <button class="icon-btn on" id="guide-audio" aria-label="Toggle audio guidance">
+                <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a9 9 0 0 1 0 14"/></svg>
+              </button>
+            </div>
+            <div class="row between mb12"><span class="tiny" data-en="AI framing confidence" data-hi="AI फ्रेमिंग विश्वास">AI framing confidence</span><span class="tiny mono" id="guide-pct"></span></div>
+            <div class="meter mb24" id="guide-meter"><i style="width:42%"></i></div>
+            <button class="btn btn-primary btn-block" id="to-step3">
+              <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h3l2-3h6l2 3h3a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="3.5"/></svg>
+              <span data-en="Open Camera" data-hi="कैमरा खोलें">Open Camera</span>
+            </button>
+          </div>
+
+          <!-- Step 3 · camera -->
+          <div class="wiz-panel" data-step="3">
+            <div class="cam-frame mb18" id="cam-frame"></div>
+            <div class="row" style="gap:10px;flex-wrap:wrap">
+              <button class="btn btn-glass grow" id="start-cam">
+                <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h3l2-3h6l2 3h3a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="3.5"/></svg>
+                <span data-en="Start Live Camera" data-hi="लाइव कैमरा चालू">Start Live Camera</span>
+              </button>
+              <button class="btn btn-primary grow" id="snap-btn">
+                <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/></svg>
+                <span data-en="Capture Now" data-hi="अभी कैप्चर">Capture Now</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Step 4 · auto-clean & merge -->
+          <div class="wiz-panel" data-step="4" id="step4-panel">
+            <div class="before-after mb18" id="clean-grid"></div>
+            <div class="grid mb18" style="gap:8px">
+              <div class="verify-row"><span data-en="Auto-straighten & enhance" data-hi="ऑटो-सीधा व एन्हांस">Auto-straighten &amp; enhance</span><input type="checkbox" id="straight-toggle" class="hide" checked /><button type="button" class="switch on" onclick="this.classList.toggle('on');document.getElementById('straight-toggle').checked=this.classList.contains('on');document.getElementById('straight-toggle').dispatchEvent(new Event('change'))" role="switch"></button></div>
+              <div class="verify-row"><span data-en="Merge Front + Back → single PDF" data-hi="Front + Back मर्ज → एक PDF">Merge Front + Back → single PDF</span><input type="checkbox" id="merge-toggle" class="hide" /><button type="button" class="switch" onclick="this.classList.toggle('on');document.getElementById('merge-toggle').checked=this.classList.contains('on');document.getElementById('merge-toggle').dispatchEvent(new Event('change'))" role="switch"></button></div>
+            </div>
+            <div class="merge-view mb18 hide" id="merge-view"></div>
+            <button class="btn btn-primary btn-block" id="to-step5">
+              <span data-en="Looks Good · Continue" data-hi="बढ़िया है · आगे बढ़ें">Looks Good · Continue</span>
+              <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
+            </button>
+          </div>
+
+          <!-- Step 5 · output -->
+          <div class="wiz-panel" data-step="5">
+            <div class="fee-split mb18">
+              <div class="r"><span data-en="Output file" data-hi="आउटपुट फ़ाइल">Output file</span><b class="mono" id="out-name">doc_scan.jpg</b></div>
+              <div class="r"><span data-en="Target" data-hi="लक्ष्य">Target</span><b class="mono" id="out-target">50 KB · JPEG · 300 DPI</b></div>
+            </div>
+            <label class="label" data-en="Max size" data-hi="अधिकतम साइज़">Max size</label>
+            <div class="out-pills mb18" id="size-pills">
+              <button class="chip" data-size="20">20 KB</button>
+              <button class="chip on" data-size="50">50 KB</button>
+              <button class="chip" data-size="100">100 KB</button>
+            </div>
+            <label class="label" data-en="Format" data-hi="फॉर्मेट">Format</label>
+            <div class="out-pills mb18" id="fmt-pills">
+              <button class="chip on" data-fmt="JPEG">JPEG</button>
+              <button class="chip" data-fmt="PDF">PDF</button>
+            </div>
+            <div class="compress-bar mb18" id="compress-bar"><i></i></div>
+            <button class="btn btn-primary btn-block" id="attach-btn">
+              <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h8l-1 8 11-14h-9l1-6Z"/></svg>
+              <span data-en="Auto-Resize, Compress & Attach" data-hi="ऑटो-रिसाइज़, कम्प्रेस व संलग्न">Auto-Resize, Compress &amp; Attach</span>
+            </button>
+          </div>
+        </section>
+      </div>
+
+      <div class="grid" style="gap:18px;align-content:start">
+        <!-- ===== Fee breakdown ===== -->
+        <section class="glass card reveal" style="--d:90ms">
+          <h2 class="mb18" style="font-size:17px;font-weight:800" data-en="Transparent Fee Breakdown" data-hi="पारदर्शी शुल्क विवरण">Transparent Fee Breakdown</h2>
+          <div id="req-fees"></div>
+        </section>
+
+        <!-- ===== Checkout ===== -->
+        <section class="glass card reveal" style="--d:150ms" id="summary-card">
+          <div class="row between mb18" style="flex-wrap:wrap;gap:8px">
+            <h2 style="font-size:17px;font-weight:800" data-en="Payment & Submit" data-hi="भुगतान व जमा">Payment &amp; Submit</h2>
+            <span id="sum-docs"></span>
+          </div>
+          <label class="label" data-en="Pay via" data-hi="भुगतान माध्यम">Pay via</label>
+          <div class="grid" style="gap:9px">
+            <button class="pay-opt on" data-pay="upi"><span class="p-ico"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h8l-1 8 11-14h-9l1-6Z"/></svg></span><div class="grow" style="text-align:left"><b style="font-size:14px">UPI</b><p class="tiny">GPay · PhonePe · Paytm</p></div><span class="badge badge-ok" data-en="No fee" data-hi="कोई शुल्क नहीं">No fee</span></button>
+            <button class="pay-opt" data-pay="qr"><span class="p-ico"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M14 14h3v3h-3zM20 14h1M14 20h1M18 18h3v3h-2"/></svg></span><div class="grow" style="text-align:left"><b style="font-size:14px" data-en="Scan QR at centre" data-hi="केंद्र पर QR स्कैन">Scan QR at centre</b><p class="tiny" data-en="Pay on pickup" data-hi="पिकअप पर भुगतान">Pay on pickup</p></div></button>
+            <button class="pay-opt" data-pay="razorpay"><span class="p-ico"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M2 10h20M6 15h4"/></svg></span><div class="grow" style="text-align:left"><b style="font-size:14px">Razorpay</b><p class="tiny" data-en="Card · Netbanking · EMI" data-hi="कार्ड · नेटबैंकिंग · EMI">Card · Netbanking · EMI</p></div></button>
+          </div>
+          <div id="upi-row" class="mt12"><input class="field mono" placeholder="yourname@upi" data-en-ph="yourname@upi" data-hi-ph="yourname@upi" /></div>
+          <button class="btn btn-primary btn-block mt18" id="submit-btn" disabled>
+            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4 20-7Z"/><path d="M22 2 11 13"/></svg>
+            <span data-en="Pay & Submit Request" data-hi="भुगतान व अनुरोध जमा करें">Pay &amp; Submit Request</span>
+          </button>
+          <p class="tiny center mt12" data-en="Complete all checklist docs to enable submit · refund if rejected" data-hi="जमा सक्षम हेतु सभी दस्तावेज़ पूरे करें · अस्वीकृति पर रिफंड">Complete all checklist docs to enable submit · refund if rejected</p>
+        </section>
+      </div>
+    </div>
+  </main>
+  <script src="site-config.js"></script>
+  <script src="firebase-config.js"></script>
+  <script type="module" src="firebase-bridge.js"></script>
+  <script defer src="scanner-real.js"></script>
+</body>
+</html>

@@ -1,0 +1,21 @@
+{
+  "name": "SevaSetu — Online CSC Portal",
+  "short_name": "SevaSetu",
+  "description": "Digital Common Service Centre — government forms, certificates & payments with an AI document scanner.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#eef1fb",
+  "theme_color": "#6366f1",
+  "lang": "en",
+  "categories": ["government", "utilities", "productivity"],
+  "icons": [
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Track Order", "url": "./dashboard.html" },
+    { "name": "New Request", "url": "./request.html" }
+  ]
+}
