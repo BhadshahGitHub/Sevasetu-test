@@ -123,6 +123,43 @@
           </div>
         </section>
 
+        <!-- ===== Space Management (Admin Email / WhatsApp / Drive) ===== -->
+        <section class="glass card reveal in" id="space-mgmt-panel">
+          <div class="row between mb12" style="flex-wrap:wrap;gap:10px">
+            <div>
+              <h2 style="font-size:17px;font-weight:800" data-en="Space Management (Document Delivery)" data-hi="स्पेस मैनेजमेंट (दस्तावेज़ डिलीवरी)">Space Management (Document Delivery)</h2>
+              <p class="tiny" data-en="Control where all user-scanned documents are sent live" data-hi="यूज़र के स्कैन किए हुए सभी दस्तावेज़ कहाँ जाएँ, यहाँ से लाइव कंट्रोल करें">Control where all user-scanned documents are sent live</p>
+            </div>
+            <span class="badge badge-info">LIVE</span>
+          </div>
+          <div class="grid" style="gap:10px">
+            <div>
+              <label class="tiny" for="sm-email">Admin Email ID (documents sent here)</label>
+              <input id="sm-email" type="email" class="field" style="width:100%" placeholder="admin@gmail.com" />
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+              <div>
+                <label class="tiny" for="sm-wa">Admin WhatsApp (91XXXXXXXXXX)</label>
+                <input id="sm-wa" type="tel" class="field" style="width:100%" placeholder="9198XXXXXXXX" />
+              </div>
+              <div>
+                <label class="tiny" for="sm-call">Support Call Number</label>
+                <input id="sm-call" type="tel" class="field" style="width:100%" placeholder="+91XXXXXXXXXX" />
+              </div>
+            </div>
+            <div>
+              <label class="tiny" for="sm-drive">Shared Cloud / Google Drive Folder URL (for Operators)</label>
+              <input id="sm-drive" type="url" class="field" style="width:100%" placeholder="https://drive.google.com/drive/folders/..." />
+            </div>
+            <div>
+              <label class="tiny" for="sm-upi">Payment / UPI Note</label>
+              <input id="sm-upi" type="text" class="field" style="width:100%" placeholder="Pay via UPI after draft approval" />
+            </div>
+            <button type="button" class="btn btn-primary btn-block" id="sm-save-btn">Save Space Settings Live</button>
+            <div class="tiny" id="sm-status"></div>
+          </div>
+        </section>
+
         <!-- ===== Finance ===== -->
         <section class="glass card reveal" style="--d:120ms">
           <div class="row between mb12" style="flex-wrap:wrap;gap:10px">
