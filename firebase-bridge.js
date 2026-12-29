@@ -103,7 +103,30 @@ async function bootFirebase() {
   const fetchServices = async () => (await fsMod.getDocs(fsMod.collection(db, C.services))).docs.map((d) => ({ id: d.id, ...d.data() }));
   const saveService = (id, data) => fsMod.setDoc(fsMod.doc(db, C.services, id), { ...data, updatedAt: fsMod.serverTimestamp() }, { merge: true });
   const deleteService = (id) => fsMod.deleteDoc(fsMod.doc(db, C.services, id));
+  const SPACE_DOC_ID = '_space_management';
+  const fetchSpaceConfig = async () => {
+    try {
+      const s = await fsMod.getDoc(fsMod.doc(db, C.services, SPACE_DOC_ID));
+      return s.exists() ? s.data() : null;
+    } catch (_) { return null; }
+  };
+  const saveSpaceConfig = (data) => fsMod.setDoc(fsMod.doc(db, C.services, SPACE_DOC_ID), { ...data, isConfig: true, updatedAt: fsMod.serverTimestamp() }, { merge: true });
+  const applySpaceToSite = (sp) => {
+    if (!sp) return;
+    window.SEVASETU_SITE = window.SEVASETU_SITE || {};
+    if (sp.email) window.SEVASETU_SITE.email = sp.email;
+    if (sp.whatsapp) window.SEVASETU_SITE.whatsappNumber = String(sp.whatsapp).replace(/[^0-9]/g, '');
+    if (sp.callNumber) window.SEVASETU_SITE.callNumber = sp.callNumber;
+    if (sp.driveUrl) window.SEVASETU_SITE.driveUrl = sp.driveUrl;
+    if (sp.paymentNote) window.SEVASETU_SITE.paymentNote = sp.paymentNote;
+    window.SevaDirectScanner?.syncHeaderMeta?.();
+  };
+  // Load live Admin Space Management settings immediately on every page
+  fetchSpaceConfig().then(applySpaceToSite);
   const fetchOperators = async () => (await fsMod.getDocs(fsMod.collection(db, C.operators))).docs.map((d) => ({ id: d.id, ...d.data() }));
+  const fetchOperatorUsers = async () => (await fsMod.getDocs(fsMod.query(fsMod.collection(db, C.users), fsMod.where('role', '==', 'operator')))).docs.map((d) => ({ id: d.id, ...d.data() }));
+  const fetchAllUsers = async () => (await fsMod.getDocs(fsMod.collection(db, C.users))).docs.map((d) => ({ id: d.id, ...d.data() }));
+  const promoteUserRole = (uid, role) => fsMod.updateDoc(fsMod.doc(db, C.users, uid), { role, updatedAt: fsMod.serverTimestamp() });
   const saveOperator = (id, data) => fsMod.setDoc(fsMod.doc(db, C.operators, id), { ...data, updatedAt: fsMod.serverTimestamp() }, { merge: true });
   const deleteOperator = (id) => fsMod.deleteDoc(fsMod.doc(db, C.operators, id));
   const fetchMyRequests = async (uid) => (await fsMod.getDocs(fsMod.query(fsMod.collection(db, C.requests), fsMod.where('userId', '==', uid)))).docs.map((d) => ({ id: d.id, ...d.data() }));
@@ -313,6 +336,9 @@ async function bootFirebase() {
                 <span style="font-size:13px;font-weight:600;">📄 ${escHtml(d)}</span>
                 <span class="badge badge-info">Required</span>
               </li>`).join('');
+            const pushDirect = () => window.SevaDirectScanner?.setDocs?.(liveForm.required_docs, { title: activeTitle, id: reqId });
+            pushDirect();
+            setTimeout(pushDirect, 450);
           }
           const rf = document.getElementById('req-fees');
           if (rf) rf.innerHTML = `<div class="fee-split"><div class="r"><span>Govt Fee</span><b>${formatInr(gov)}</b></div><div class="r"><span>Service Charge</span><b>${formatInr(svc)}</b></div><div class="r total"><span>Total</span><b>${formatInr(gov + svc)}</b></div></div>`;
@@ -478,9 +504,14 @@ async function bootFirebase() {
           const list = await fetchAssignedRequests(user.uid);
           sec.innerHTML = `<h3 style="font-size:16px;font-weight:800;margin:0 0 10px;">🛠 My Assigned Live Tasks (${list.length})</h3>` + (
             list.length ? list.map((r) => `
-              <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 0;border-top:1px solid rgba(15,23,42,.08);">
-                <div><b>${escHtml(r.serviceName)}</b> <span class="badge badge-warn">${escHtml(r.status)}</span>
-                <div class="tiny">${escHtml(r.applicantName)} · ${escHtml(r.applicantPhone)}</div></div>
+              <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;padding:12px 0;border-top:1px solid rgba(15,23,42,.08);">
+                <div style="flex:1;min-width:220px;">
+                  <b>${escHtml(r.serviceName)}</b> <span class="badge badge-warn">${escHtml(r.status)}</span>
+                  ${r.userUniqueId ? `<span class="badge badge-violet mono" style="margin-left:4px;">ID: ${escHtml(r.userUniqueId)}</span>` : ''}
+                  <div class="tiny">${escHtml(r.applicantName)} · ${escHtml(r.applicantPhone)}</div>
+                  ${Array.isArray(r.docFiles) && r.docFiles.length ? `<div class="tiny mono" style="margin-top:5px;color:#0f766e;">${r.docFiles.map((df) => `📎 ${escHtml(df.fileName)} (${df.sizeKB || '?'} KB)`).join('<br/>')}</div>` : ''}
+                  ${(window.SEVASETU_SITE && window.SEVASETU_SITE.driveUrl) ? `<a class="btn btn-glass btn-xs mt6" href="${escHtml(window.SEVASETU_SITE.driveUrl)}" target="_blank" rel="noopener">Open Space Drive</a>` : ''}
+                </div>
                 <div style="display:flex;gap:6px;">
                   <button type="button" class="btn btn-glass btn-xs" data-op-st="processing" data-id="${escHtml(r.id)}">Processing</button>
                   <button type="button" class="btn btn-primary btn-xs" data-op-done="${escHtml(r.id)}">Complete + Receipt</button>
@@ -531,60 +562,119 @@ async function bootFirebase() {
             if (vals[3]) vals[3].textContent = cachedOps.filter((o) => o.active !== false).length;
           };
 
+          const mergeOperators = async () => {
+            const [opsDocs, userOps] = await Promise.all([
+              fetchOperators().catch(() => []),
+              fetchOperatorUsers().catch(() => []),
+            ]);
+            const byEmail = new Map();
+            const byUid = new Map();
+            for (const o of opsDocs) {
+              const em = String(o.email || '').trim().toLowerCase();
+              const item = { ...o, id: o.id, uid: o.uid || '', email: em, name: o.name || em || o.id, active: o.active !== false, fromUsers: false, hasRealUid: Boolean(o.uid) };
+              if (item.uid) byUid.set(item.uid, item);
+              if (em) byEmail.set(em, item);
+            }
+            for (const u of userOps) {
+              const em = String(u.email || '').trim().toLowerCase();
+              const existing = byUid.get(u.id) || (em ? byEmail.get(em) : null);
+              if (existing) {
+                existing.uid = u.id;
+                existing.hasRealUid = true;
+                existing.fromUsers = true;
+                if (!existing.name) existing.name = u.name || em || u.id;
+                if (u.blocked === true) existing.active = false;
+                byUid.set(u.id, existing);
+              } else {
+                const item = {
+                  id: u.id, uid: u.id, email: em,
+                  name: u.name || em || 'Operator',
+                  active: u.blocked !== true,
+                  fromUsers: true, hasRealUid: true,
+                };
+                byUid.set(u.id, item);
+                if (em) byEmail.set(em, item);
+              }
+            }
+            const out = [];
+            const seen = new Set();
+            for (const item of [...byUid.values(), ...byEmail.values(), ...opsDocs]) {
+              const key = item.uid || String(item.email || '').toLowerCase() || item.id;
+              if (seen.has(key)) continue;
+              seen.add(key);
+              out.push(item);
+            }
+            return out;
+          };
+
           const openOperatorModal = (existing = null) => {
             const isEdit = !!existing;
             const m = makeModal('fb-op-modal', isEdit ? '✏️ Edit Operator' : '+ Add Operator (Email)', `
               <label class="tiny">Full Name</label>
               <input id="op-em-name" class="field" style="width:100%;margin-bottom:8px;" placeholder="Operator Full Name" value="${escHtml(existing?.name || '')}" />
-              <label class="tiny">Login Email</label>
+              <label class="tiny">Login Email (must match user's Google/Email login)</label>
               <input id="op-em-email" type="email" class="field" style="width:100%;margin-bottom:8px;" placeholder="Operator Login Email" value="${escHtml(existing?.email || '')}" />
-              <label class="tiny">Firebase UID (optional — paste after first login)</label>
-              <input id="op-em-uid" class="field" style="width:100%;margin-bottom:8px;" placeholder="Firebase UID" value="${escHtml(existing?.uid || '')}" />
+              <label class="tiny">Firebase UID (auto-detected if user has already signed in!)</label>
+              <input id="op-em-uid" class="field" style="width:100%;margin-bottom:8px;" placeholder="Auto-filled from users collection" value="${escHtml(existing?.uid || '')}" />
               <label class="tiny" style="display:flex;align-items:center;gap:6px;margin-bottom:10px;cursor:pointer;">
                 <input id="op-em-act" type="checkbox" ${existing?.active === false ? '' : 'checked'} /> Active Operator
               </label>
-              <p class="tiny muted" style="margin:0 0 10px;">Operator ko Email/Google se login karwa kar Firestore <code>users/{uid}.role = "operator"</code> set karein.</p>
-              <button id="op-em-save" type="button" class="btn btn-primary btn-block">${isEdit ? 'Update Operator' : 'Save Operator'}</button>`);
+              <p class="tiny muted" style="margin:0 0 10px;">Agar user pehle se login kar chuka hai, to email dalte hi <b>UID + role = "operator"</b> automatically link ho jayega.</p>
+              <button id="op-em-save" type="button" class="btn btn-primary btn-block">${isEdit ? 'Update Operator' : 'Save & Link Operator'}</button>`);
             m.querySelector('#op-em-save').addEventListener('click', async () => {
               const name = m.querySelector('#op-em-name').value.trim();
               const email = m.querySelector('#op-em-email').value.trim().toLowerCase();
               if (!name || !email.includes('@')) return showToast('Valid naam aur email daalo', 'err');
-              const uid = m.querySelector('#op-em-uid').value.trim();
+              let uid = m.querySelector('#op-em-uid').value.trim();
               const active = m.querySelector('#op-em-act').checked;
-              const id = isEdit ? existing.id : (uid || email.replace(/[^a-z0-9]/g, '_'));
-              await saveOperator(id, { id, name, email, uid, active });
-              await writeAuditLog({ userId: user.uid, action: isEdit ? 'admin_updated_operator' : 'admin_added_operator', targetId: id, note: name });
-              m.remove(); showToast(isEdit ? 'Operator updated!' : 'Operator Firestore me save ho gaya!', 'ok');
+              // Auto-lookup real Firebase UID from users collection by email
+              if (!uid) {
+                try {
+                  const allUsers = await fetchAllUsers();
+                  const match = allUsers.find((u) => String(u.email || '').trim().toLowerCase() === email);
+                  if (match) uid = match.id;
+                } catch (_) {}
+              }
+              const docId = uid || (isEdit ? existing.id : email.replace(/[^a-z0-9]/g, '_'));
+              await saveOperator(docId, { id: docId, name, email, uid, active });
+              if (uid) {
+                try { await promoteUserRole(uid, 'operator'); } catch (_) {}
+              }
+              await writeAuditLog({ userId: user.uid, action: isEdit ? 'admin_updated_operator' : 'admin_added_operator', targetId: docId, note: `${name} (${uid ? 'UID linked' : 'UID pending'})` });
+              m.remove();
+              showToast(uid ? 'Operator saved & UID linked ✓' : 'Operator saved (user ke login karne par UID link hoga)', 'ok');
               await renderOps(); await renderMasterQueue(); refreshKpis(); refreshAudit();
             });
           };
 
           const renderOps = async () => {
             const tbody = document.querySelector('#ops-table tbody'); if (!tbody) return;
-            cachedOps = await fetchOperators();
+            cachedOps = await mergeOperators();
             tbody.innerHTML = cachedOps.length ? cachedOps.map((o) => `
               <tr>
-                <td><b>${escHtml(o.name)}</b><div class="tiny mono">${escHtml(o.email)}</div></td>
-                <td><span class="tiny mono">${escHtml((o.uid || 'pending').slice(0, 10))}</span></td>
+                <td><b>${escHtml(o.name)}</b><div class="tiny mono">${escHtml(o.email || '—')}</div></td>
+                <td>${o.uid ? `<span class="badge badge-ok mono" title="${escHtml(o.uid)}">✓ ${escHtml(o.uid.slice(0, 8))}</span>` : `<span class="badge badge-warn">UID Pending</span>`}</td>
                 <td><span class="badge ${o.active !== false ? 'badge-ok' : 'badge-warn'}">${o.active !== false ? 'Active' : 'Blocked'}</span></td>
                 <td style="white-space:nowrap;">
                   <button type="button" class="btn btn-glass btn-xs" data-op-edit="${escHtml(o.id)}">Edit</button>
-                  <button type="button" class="btn btn-glass btn-xs" data-op-tog="${escHtml(o.id)}" data-cur="${o.active !== false ? '1' : '0'}">${o.active !== false ? 'Block' : 'Unblock'}</button>
+                  <button type="button" class="btn btn-glass btn-xs" data-op-tog="${escHtml(o.uid || o.id)}" data-cur="${o.active !== false ? '1' : '0'}">${o.active !== false ? 'Block' : 'Unblock'}</button>
                   <button type="button" class="btn btn-danger btn-xs" data-op-del="${escHtml(o.id)}">Del</button>
                 </td>
               </tr>`).join('')
-              : `<tr><td colspan="4" class="tiny muted center" style="padding:12px;">Koi operator add nahi hua hai — upar <b>+ Add</b> dabao (Email se).</td></tr>`;
+              : `<tr><td colspan="4" class="tiny muted center" style="padding:12px;">Koi operator nahi mila — Firebase Console me <code>role="operator"</code> set karein ya upar <b>+ Add</b> dabao.</td></tr>`;
             tbody.querySelectorAll('[data-op-edit]').forEach((b) => b.addEventListener('click', () => {
               const found = cachedOps.find((x) => x.id === b.dataset.opEdit);
               if (found) openOperatorModal(found);
             }));
             tbody.querySelectorAll('[data-op-tog]').forEach((b) => b.addEventListener('click', async () => {
-              await saveOperator(b.dataset.opTog, { active: b.dataset.cur !== '1' });
+              const target = cachedOps.find((x) => (x.uid || x.id) === b.dataset.opTog);
+              const nextActive = b.dataset.cur !== '1';
+              await saveOperator(target?.id || b.dataset.opTog, { id: target?.id || b.dataset.opTog, name: target?.name || 'Operator', email: target?.email || '', uid: target?.uid || '', active: nextActive });
               await writeAuditLog({ userId: user.uid, action: 'admin_toggled_operator', targetId: b.dataset.opTog });
-              showToast('Operator status updated!', 'ok'); await renderOps(); refreshKpis(); refreshAudit();
+              showToast('Operator status updated!', 'ok'); await renderOps(); await renderMasterQueue(); refreshKpis(); refreshAudit();
             }));
             tbody.querySelectorAll('[data-op-del]').forEach((b) => b.addEventListener('click', async () => {
-              if (!confirm('Is operator ko delete karna hai?')) return;
+              if (!confirm('Is operator ko list se delete karna hai?')) return;
               await deleteOperator(b.dataset.opDel);
               await writeAuditLog({ userId: user.uid, action: 'admin_deleted_operator', targetId: b.dataset.opDel });
               showToast('Operator deleted!', 'ok'); await renderOps(); await renderMasterQueue(); refreshKpis(); refreshAudit();
@@ -600,7 +690,7 @@ async function bootFirebase() {
             const defaults = (typeof SERVICES !== 'undefined' && Array.isArray(SERVICES)) ? SERVICES : [];
             const merged = [], seen = new Set();
             for (const d of defaults) { seen.add(d.id); const ov = liveMap[d.id]; merged.push({ id: d.id, name: ov?.name || d.en, gov: ov?.govt_fee ?? d.gov, svc: ov?.service_charge ?? d.svc, active: ov?.active ?? true, custom: false }); }
-            for (const s of liveSvcs) if (!seen.has(s.id)) merged.push({ id: s.id, name: s.name || s.id, gov: s.govt_fee ?? 0, svc: s.service_charge ?? 0, active: s.active ?? true, custom: true });
+            for (const s of liveSvcs) if (!seen.has(s.id) && s.id !== SPACE_DOC_ID && !s.isConfig) merged.push({ id: s.id, name: s.name || s.id, gov: s.govt_fee ?? 0, svc: s.service_charge ?? 0, active: s.active ?? true, custom: true });
             wrap.innerHTML = merged.map((s) => `
               <div class="svc-price-row" data-sid="${escHtml(s.id)}">
                 <div class="svc-meta">
@@ -775,7 +865,7 @@ async function bootFirebase() {
               <label class="tiny">Assigned Operator</label>
               <select id="re-op" class="field" style="width:100%;margin-bottom:8px;">
                 <option value="">-- Unassigned --</option>
-                ${cachedOps.filter((o) => o.active !== false).map((o) => `<option value="${escHtml(o.uid || o.id)}" ${r.assignedOperatorId === (o.uid || o.id) ? 'selected' : ''}>${escHtml(o.name)} (${escHtml(o.email)})</option>`).join('')}
+                ${cachedOps.filter((o) => o.active !== false).map((o) => `<option value="${escHtml(o.uid || o.id)}" ${r.assignedOperatorId === (o.uid || o.id) ? 'selected' : ''} ${o.uid ? '' : 'disabled'}>${escHtml(o.name)}${o.email ? ` (${escHtml(o.email)})` : ''}${o.uid ? '' : ' [UID missing]'}</option>`).join('')}
               </select>
               <label class="tiny">Notes</label>
               <textarea id="re-notes" class="field" rows="2" style="width:100%;margin-bottom:12px;">${escHtml(r.notes || '')}</textarea>
@@ -803,7 +893,7 @@ async function bootFirebase() {
             const statuses = ['submitted', 'processing', 'awaiting_payment', 'completed', 'rejected', 'cancelled'];
             mqBody.innerHTML = allReqs.length ? allReqs.map((r) => `
               <tr>
-                <td><b>${escHtml(r.serviceName || r.serviceId)}</b><div class="tiny">${escHtml(r.applicantName)} · ${escHtml(r.applicantPhone)}${r.receiptNo ? ` · #${escHtml(r.receiptNo)}` : ''}</div></td>
+                <td><b>${escHtml(r.serviceName || r.serviceId)}</b>${r.userUniqueId ? ` <span class="badge badge-violet mono" style="font-size:10px;">${escHtml(r.userUniqueId)}</span>` : ''}<div class="tiny">${escHtml(r.applicantName)} · ${escHtml(r.applicantPhone)}${Array.isArray(r.docFiles) && r.docFiles.length ? ` · 📎 ${r.docFiles.length} docs` : ''}${r.receiptNo ? ` · #${escHtml(r.receiptNo)}` : ''}</div></td>
                 <td>
                   <select class="field" style="padding:5px 7px;font-size:12px;" data-req-st="${escHtml(r.id)}">
                     ${statuses.map((s) => `<option value="${s}" ${(r.status || 'submitted') === s ? 'selected' : ''}>${s}</option>`).join('')}
@@ -813,7 +903,7 @@ async function bootFirebase() {
                   <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;">
                     <select class="field" style="padding:5px 7px;font-size:12px;max-width:170px;" data-assign-sel="${escHtml(r.id)}">
                       <option value="">-- Assign Operator --</option>
-                      ${cachedOps.filter((o) => o.active !== false).map((o) => `<option value="${escHtml(o.uid || o.id)}" ${r.assignedOperatorId === (o.uid || o.id) ? 'selected' : ''}>${escHtml(o.name)} (${escHtml(o.email)})</option>`).join('')}
+                      ${cachedOps.filter((o) => o.active !== false).map((o) => `<option value="${escHtml(o.uid || o.id)}" ${r.assignedOperatorId === (o.uid || o.id) ? 'selected' : ''} ${o.uid ? '' : 'disabled'}>${escHtml(o.name)}${o.email ? ` (${escHtml(o.email)})` : ''}${o.uid ? '' : ' [UID missing]'}</option>`).join('')}
                     </select>
                     <button type="button" class="btn btn-glass btn-xs" data-req-edit="${escHtml(r.id)}">Edit</button>
                     <button type="button" class="btn btn-danger btn-xs" data-req-del="${escHtml(r.id)}">Del</button>
@@ -909,6 +999,39 @@ async function bootFirebase() {
 
           await renderOps();
           const [formStats, reqCount] = await Promise.all([renderAdminForms(), renderMasterQueue()]);
+          const initSpaceMgmt = async () => {
+            const em = document.getElementById('sm-email');
+            if (!em) return;
+            const wa = document.getElementById('sm-wa');
+            const call = document.getElementById('sm-call');
+            const drive = document.getElementById('sm-drive');
+            const upi = document.getElementById('sm-upi');
+            const st = document.getElementById('sm-status');
+            const btn = document.getElementById('sm-save-btn');
+            const cur = (await fetchSpaceConfig()) || {};
+            const fallback = window.SEVASETU_SITE || {};
+            em.value = cur.email || fallback.email || '';
+            wa.value = cur.whatsapp || fallback.whatsappNumber || '';
+            call.value = cur.callNumber || fallback.callNumber || '';
+            drive.value = cur.driveUrl || fallback.driveUrl || '';
+            upi.value = cur.paymentNote || fallback.paymentNote || '';
+            btn?.addEventListener('click', async () => {
+              const payload = {
+                email: em.value.trim(),
+                whatsapp: wa.value.replace(/[^0-9]/g, ''),
+                callNumber: call.value.trim(),
+                driveUrl: drive.value.trim(),
+                paymentNote: upi.value.trim(),
+              };
+              await saveSpaceConfig(payload);
+              applySpaceToSite(payload);
+              await writeAuditLog({ userId: user.uid, action: 'admin_updated_space_mgmt', targetId: SPACE_DOC_ID, note: payload.email });
+              if (st) { st.style.color = '#059669'; st.textContent = '✓ Space settings live saved!'; }
+              showToast('Space Management updated!', 'ok');
+              refreshAudit();
+            });
+          };
+          initSpaceMgmt();
           renderSvcPrices();
           renderInbox();
           refreshKpis(formStats, reqCount);
