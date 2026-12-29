@@ -119,6 +119,7 @@ async function bootFirebase() {
     if (sp.callNumber) window.SEVASETU_SITE.callNumber = sp.callNumber;
     if (sp.driveUrl) window.SEVASETU_SITE.driveUrl = sp.driveUrl;
     if (sp.paymentNote) window.SEVASETU_SITE.paymentNote = sp.paymentNote;
+    if (sp.scriptUrl) window.SEVASETU_SITE.scriptUrl = sp.scriptUrl;
     window.SevaDirectScanner?.syncHeaderMeta?.();
   };
   // Load live Admin Space Management settings immediately on every page
@@ -509,8 +510,12 @@ async function bootFirebase() {
                   <b>${escHtml(r.serviceName)}</b> <span class="badge badge-warn">${escHtml(r.status)}</span>
                   ${r.userUniqueId ? `<span class="badge badge-violet mono" style="margin-left:4px;">ID: ${escHtml(r.userUniqueId)}</span>` : ''}
                   <div class="tiny">${escHtml(r.applicantName)} · ${escHtml(r.applicantPhone)}</div>
-                  ${Array.isArray(r.docFiles) && r.docFiles.length ? `<div class="tiny mono" style="margin-top:5px;color:#0f766e;">${r.docFiles.map((df) => `📎 ${escHtml(df.fileName)} (${df.sizeKB || '?'} KB)`).join('<br/>')}</div>` : ''}
-                  ${(window.SEVASETU_SITE && window.SEVASETU_SITE.driveUrl) ? `<a class="btn btn-glass btn-xs mt6" href="${escHtml(window.SEVASETU_SITE.driveUrl)}" target="_blank" rel="noopener">Open Space Drive</a>` : ''}
+                  ${Array.isArray(r.docFiles) && r.docFiles.length ? `<div class="tiny mono" style="margin-top:5px;color:#0f766e;">${r.docFiles.map((df) => `📎 ${escHtml(df.encFileName || df.fileName)} (${df.sizeKB || '?'} KB)`).join('<br/>')}</div>` : ''}
+                  ${r.encrypted && r.docPassword ? `<div class="tiny mt6" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;"><span class="badge badge-ok mono">🔑 ${escHtml(r.docPassword)}</span><button type="button" class="btn btn-glass btn-xs" data-copy-pw="${escHtml(r.docPassword)}">Copy Pass</button></div>` : ''}
+                  <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">
+                    ${r.driveFolderUrl ? `<a class="btn btn-primary btn-xs" href="${escHtml(r.driveFolderUrl)}" target="_blank" rel="noopener">Open User Folder</a>` : ((window.SEVASETU_SITE && window.SEVASETU_SITE.driveUrl) ? `<a class="btn btn-glass btn-xs" href="${escHtml(window.SEVASETU_SITE.driveUrl)}" target="_blank" rel="noopener">Open Space Drive</a>` : '')}
+                    ${r.encrypted && r.docPassword ? `<button type="button" class="btn btn-teal btn-xs" data-unlock-pw="${escHtml(r.docPassword)}" data-unlock-uid="${escHtml(r.userUniqueId || r.id)}">🔓 Unlock .enc</button>` : ''}
+                  </div>
                 </div>
                 <div style="display:flex;gap:6px;">
                   <button type="button" class="btn btn-glass btn-xs" data-op-st="processing" data-id="${escHtml(r.id)}">Processing</button>
@@ -520,6 +525,46 @@ async function bootFirebase() {
               : `<p class="tiny muted">Abhi koi assigned live task nahi hai.</p>`
           );
           host.prepend(sec);
+          sec.querySelectorAll('[data-copy-pw]').forEach((b) => b.addEventListener('click', () => {
+            navigator.clipboard?.writeText(b.dataset.copyPw);
+            showToast('Password copied!', 'ok');
+          }));
+          sec.querySelectorAll('[data-unlock-pw]').forEach((b) => b.addEventListener('click', () => {
+            const m = makeModal('fb-unlock-modal', `🔓 Unlock Vault Docs (${escHtml(b.dataset.unlockUid)})`, `
+              <p class="tiny muted" style="margin:0 0 8px;">Drive se download ki hui <b>.enc</b> file(s) select karein — password auto-filled hai.</p>
+              <label class="tiny">Vault Password</label>
+              <input id="ul-pw" class="field mono" style="width:100%;margin-bottom:8px;" value="${escHtml(b.dataset.unlockPw)}" />
+              <input id="ul-files" type="file" multiple accept=".enc,application/octet-stream" class="field" style="width:100%;margin-bottom:10px;" />
+              <button id="ul-go" type="button" class="btn btn-primary btn-block">Decrypt &amp; View in Memory</button>
+              <div id="ul-out" class="grid" style="gap:10px;margin-top:12px;"></div>`);
+            m.querySelector('#ul-go').addEventListener('click', async () => {
+              const files = [...(m.querySelector('#ul-files').files || [])];
+              const pw = m.querySelector('#ul-pw').value.trim();
+              const out = m.querySelector('#ul-out');
+              if (!files.length || !pw) return showToast('File aur password dono chahiye', 'err');
+              if (!window.SevaVaultCrypto) return showToast('vault-crypto.js load nahi hui', 'err');
+              out.innerHTML = '<div class="tiny muted">Decrypting…</div>';
+              let html = '';
+              for (const f of files) {
+                try {
+                  const buf = await f.arrayBuffer();
+                  const decBlob = await window.SevaVaultCrypto.decryptArrayBuffer(buf, pw, 'image/jpeg');
+                  const url = URL.createObjectURL(decBlob);
+                  const cleanName = f.name.replace(/\.enc$/i, '') || 'document.jpg';
+                  html += `<div class="glass" style="padding:10px;border-radius:14px;">
+                    <img src="${url}" alt="${escHtml(cleanName)}" style="width:100%;max-height:320px;object-fit:contain;border-radius:10px;background:#fff;" />
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px;">
+                      <span class="tiny mono" style="word-break:break-all;">${escHtml(cleanName)}</span>
+                      <a class="btn btn-teal btn-xs" href="${url}" download="${escHtml(cleanName)}">Save JPG</a>
+                    </div>
+                  </div>`;
+                } catch (err) {
+                  html += `<div class="tiny" style="color:#dc2626;">❌ ${escHtml(f.name)}: ${escHtml(err.message)}</div>`;
+                }
+              }
+              out.innerHTML = html;
+            });
+          }));
           sec.querySelectorAll('[data-op-st]').forEach((b) => b.addEventListener('click', async () => { await updateRequest(b.dataset.id, { status: b.dataset.opSt }); showToast('Status updated!', 'ok'); location.reload(); }));
           sec.querySelectorAll('[data-op-done]').forEach((b) => b.addEventListener('click', async () => {
             const no = prompt('Enter Official Application / Receipt Number:'); if (!no) return;
@@ -893,7 +938,7 @@ async function bootFirebase() {
             const statuses = ['submitted', 'processing', 'awaiting_payment', 'completed', 'rejected', 'cancelled'];
             mqBody.innerHTML = allReqs.length ? allReqs.map((r) => `
               <tr>
-                <td><b>${escHtml(r.serviceName || r.serviceId)}</b>${r.userUniqueId ? ` <span class="badge badge-violet mono" style="font-size:10px;">${escHtml(r.userUniqueId)}</span>` : ''}<div class="tiny">${escHtml(r.applicantName)} · ${escHtml(r.applicantPhone)}${Array.isArray(r.docFiles) && r.docFiles.length ? ` · 📎 ${r.docFiles.length} docs` : ''}${r.receiptNo ? ` · #${escHtml(r.receiptNo)}` : ''}</div></td>
+                <td><b>${escHtml(r.serviceName || r.serviceId)}</b>${r.userUniqueId ? ` <span class="badge badge-violet mono" style="font-size:10px;">${escHtml(r.userUniqueId)}</span>` : ''}<div class="tiny">${escHtml(r.applicantName)} · ${escHtml(r.applicantPhone)}${Array.isArray(r.docFiles) && r.docFiles.length ? ` · 📎 ${r.docFiles.length} docs` : ''}${r.receiptNo ? ` · #${escHtml(r.receiptNo)}` : ''}</div>${r.encrypted ? `<div class="tiny mt4" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">${r.driveFolderUrl ? `<a class="badge badge-info" href="${escHtml(r.driveFolderUrl)}" target="_blank" rel="noopener">Drive Folder ↗</a>` : ''}<span class="badge badge-ok mono">🔑 ${escHtml(r.docPassword || '')}</span></div>` : ''}</td>
                 <td>
                   <select class="field" style="padding:5px 7px;font-size:12px;" data-req-st="${escHtml(r.id)}">
                     ${statuses.map((s) => `<option value="${s}" ${(r.status || 'submitted') === s ? 'selected' : ''}>${s}</option>`).join('')}
@@ -1005,6 +1050,7 @@ async function bootFirebase() {
             const wa = document.getElementById('sm-wa');
             const call = document.getElementById('sm-call');
             const drive = document.getElementById('sm-drive');
+            const scriptUrl = document.getElementById('sm-script-url');
             const upi = document.getElementById('sm-upi');
             const st = document.getElementById('sm-status');
             const btn = document.getElementById('sm-save-btn');
@@ -1014,6 +1060,7 @@ async function bootFirebase() {
             wa.value = cur.whatsapp || fallback.whatsappNumber || '';
             call.value = cur.callNumber || fallback.callNumber || '';
             drive.value = cur.driveUrl || fallback.driveUrl || '';
+            if (scriptUrl) scriptUrl.value = cur.scriptUrl || fallback.scriptUrl || '';
             upi.value = cur.paymentNote || fallback.paymentNote || '';
             btn?.addEventListener('click', async () => {
               const payload = {
@@ -1021,6 +1068,7 @@ async function bootFirebase() {
                 whatsapp: wa.value.replace(/[^0-9]/g, ''),
                 callNumber: call.value.trim(),
                 driveUrl: drive.value.trim(),
+                scriptUrl: scriptUrl ? scriptUrl.value.trim() : '',
                 paymentNote: upi.value.trim(),
               };
               await saveSpaceConfig(payload);
