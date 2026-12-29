@@ -195,10 +195,26 @@
     };
   }
 
+  function shortDocSlug(docName) {
+    const n = String(docName || 'doc').toLowerCase();
+    if (n.includes('aadhaar') || n.includes('aadhar')) return 'aadhaar';
+    if (n.includes('passport') && n.includes('photo')) return 'photo';
+    if (n.includes('photo')) return 'photo';
+    if (n.includes('sign')) return 'signature';
+    if (n.includes('marksheet') || n.includes('10th')) return 'marksheet_10';
+    if (n.includes('12th')) return 'marksheet_12';
+    if (n.includes('passbook') || n.includes('bank')) return 'passbook';
+    if (n.includes('income')) return 'income_cert';
+    if (n.includes('caste')) return 'caste_cert';
+    if (n.includes('domicile') || n.includes('residence')) return 'domicile';
+    if (n.includes('pan')) return 'pan';
+    if (n.includes('voter')) return 'voter_id';
+    if (n.includes('driving') || n.includes('license')) return 'dl';
+    if (n.includes('family') || n.includes('ppp')) return 'family_id';
+    return String(docName || 'doc').split(/[·•(]/)[0].replace(/\b(jpeg|jpg|pdf|png|kb|dpi|mb|white|bg|blue|black|required|pending|done|scan|front|back)\b/gi, '').replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_+|_+$/g, '').toLowerCase().slice(0, 18) || 'doc';
+  }
   function makeFileName(uniqueId, applicantName, docName) {
-    const nm = slug(applicantName || 'User');
-    const dc = slug(docName);
-    return `${uniqueId}_${nm}_${dc}.jpg`;
+    return `${uniqueId}-${shortDocSlug(docName)}.jpg`;
   }
 
   // Only activate on request.html with direct scan workspace
@@ -415,7 +431,7 @@
             <div>
               <div style="font-weight:800;font-size:14.5px;">${esc(d.name)} ${d.blob ? '<span class="badge badge-ok" style="margin-left:4px;">Ready</span>' : ''}</div>
               <div class="tiny muted">${d.doubleSide ? '2-Side (Front + Back → 1 Page)' : '1-Side'} · Target ≤${d.spec.targetKB} KB JPG</div>
-              ${d.blob ? `<div class="tiny mono" style="color:#059669;margin-top:3px;word-break:break-all;">${esc(d.fileName)} · <b>${d.sizeKB} KB</b></div>` : ''}
+              ${d.blob ? `<div class="tiny mono" style="color:#059669;margin-top:3px;word-break:break-all;">${esc(d.fileName)} (${d.sizeKB} KB)</div>` : ''}
             </div>
           </div>
           <div class="ds-doc-actions">
@@ -581,8 +597,8 @@
       const items = [...document.querySelectorAll('#checklist li')];
       if (!items.length) return [];
       return items.map((li) => {
-        const b = li.querySelector('b')?.textContent?.trim();
-        const raw = b || li.textContent.replace(/Required|Pending|Done|Scan/gi, '').replace(/📄/g, '').trim();
+        const titleEl = li.querySelector('b, .name, strong');
+        const raw = (titleEl?.textContent || li.textContent.split(/[·•\n]/)[0] || '').replace(/Required|Pending|Done|Scan|JPEG|PDF|DPI|KB/gi, '').replace(/📄/g, '').replace(/\s+/g, ' ').trim();
         return raw || 'Document';
       }).filter(Boolean);
     }
