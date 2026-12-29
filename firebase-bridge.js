@@ -510,10 +510,25 @@ async function bootFirebase() {
                   <b>${escHtml(r.serviceName)}</b> <span class="badge badge-warn">${escHtml(r.status)}</span>
                   ${r.userUniqueId ? `<span class="badge badge-violet mono" style="margin-left:4px;">ID: ${escHtml(r.userUniqueId)}</span>` : ''}
                   <div class="tiny">${escHtml(r.applicantName)} · ${escHtml(r.applicantPhone)}</div>
-                  ${Array.isArray(r.docFiles) && r.docFiles.length ? `<div class="tiny mono" style="margin-top:5px;color:#0f766e;">${r.docFiles.map((df) => `📎 ${escHtml(df.encFileName || df.fileName)} (${df.sizeKB || '?'} KB)`).join('<br/>')}</div>` : ''}
-                  ${r.encrypted && r.docPassword ? `<div class="tiny mt6" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;"><span class="badge badge-ok mono">🔑 ${escHtml(r.docPassword)}</span><button type="button" class="btn btn-glass btn-xs" data-copy-pw="${escHtml(r.docPassword)}">Copy Pass</button></div>` : ''}
-                  <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">
-                    ${r.driveFolderUrl ? `<a class="btn btn-primary btn-xs" href="${escHtml(r.driveFolderUrl)}" target="_blank" rel="noopener">Open User Folder</a>` : ((window.SEVASETU_SITE && window.SEVASETU_SITE.driveUrl) ? `<a class="btn btn-glass btn-xs" href="${escHtml(window.SEVASETU_SITE.driveUrl)}" target="_blank" rel="noopener">Open Space Drive</a>` : '')}
+                  ${Array.isArray(r.docFiles) && r.docFiles.length ? `<div class="tiny mono" style="margin-top:6px;color:#0f766e;">${r.docFiles.map((df) => {
+                    const uid = r.userUniqueId || 'SS';
+                    const raw = String(df.docName || df.fileName || 'doc').toLowerCase();
+                    let short = 'doc';
+                    if (raw.includes('aadhaar') || raw.includes('aadhar')) short = 'aadhaar';
+                    else if (raw.includes('photo')) short = 'photo';
+                    else if (raw.includes('sign')) short = 'signature';
+                    else if (raw.includes('marksheet')) short = 'marksheet';
+                    else if (raw.includes('passbook') || raw.includes('bank')) short = 'passbook';
+                    else if (raw.includes('income')) short = 'income';
+                    else if (raw.includes('caste')) short = 'caste';
+                    else if (raw.includes('domicile')) short = 'domicile';
+                    else if (raw.includes('pan')) short = 'pan';
+                    else if (raw.includes('voter')) short = 'voter';
+                    else if (raw.includes('family') || raw.includes('ppp')) short = 'family_id';
+                    else short = raw.replace(/\.enc$/i, '').replace(/\.(jpe?g|png|pdf)$/i, '').replace(/^ss-[a-z0-9]+[-_]/i, '').replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 14) || 'doc';
+                    return `📎 ${escHtml(uid)}-${short}.jpg (${df.sizeKB || '?'} KB)`;
+                  }).join('<br/>')}</div>` : ''}
+                  <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">
                     ${r.encrypted && r.docPassword ? `<button type="button" class="btn btn-teal btn-xs" data-unlock-pw="${escHtml(r.docPassword)}" data-unlock-uid="${escHtml(r.userUniqueId || r.id)}" data-unlock-fid="${escHtml(r.driveFolderId || '')}" data-unlock-furl="${escHtml(r.driveFolderUrl || '')}">🔓 View &amp; Save Docs</button>` : ''}
                   </div>
                 </div>
@@ -586,9 +601,23 @@ async function bootFirebase() {
             };
 
             const cleanJpgName = (rawName) => {
-              let n = String(rawName || 'document.jpg').replace(/\.enc$/i, '');
-              if (!/\.(jpe?g|png|pdf)$/i.test(n)) n += '.jpg';
-              return n;
+              const s = String(rawName || 'doc').replace(/\.enc$/i, '').replace(/\.(jpe?g|png|pdf)$/i, '');
+              const low = s.toLowerCase();
+              let short = 'doc';
+              if (low.includes('aadhaar') || low.includes('aadhar')) short = 'aadhaar';
+              else if (low.includes('photo')) short = 'photo';
+              else if (low.includes('sign')) short = 'signature';
+              else if (low.includes('marksheet')) short = 'marksheet';
+              else if (low.includes('passbook') || low.includes('bank')) short = 'passbook';
+              else if (low.includes('income')) short = 'income';
+              else if (low.includes('caste')) short = 'caste';
+              else if (low.includes('domicile')) short = 'domicile';
+              else if (low.includes('pan')) short = 'pan';
+              else if (low.includes('voter')) short = 'voter';
+              else if (low.includes('family') || low.includes('ppp')) short = 'family_id';
+              else short = s.replace(/^ss-[a-z0-9]+[-_]/i, '').replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').toLowerCase().slice(0, 14) || 'doc';
+              const prefix = uidLabel || 'SS';
+              return `${prefix}-${short}.jpg`;
             };
 
             // 1-TAP AUTO FETCH & DECRYPT FROM GOOGLE APPS SCRIPT
