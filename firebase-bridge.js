@@ -614,10 +614,9 @@ async function bootFirebase() {
                       <span class="badge badge-info" style="margin-left:4px;">${escHtml(r.status)}</span>
                       ${r.userUniqueId ? `<span class="badge badge-violet mono" style="margin-left:4px;">${escHtml(r.userUniqueId)}</span>` : ''}
                       <div class="tiny mt4">Applicant: ${escHtml(r.applicantName)} · ${escHtml(dateLabelFrom(r.createdAt))}${r.receiptNo ? ` · Receipt: <b>${escHtml(r.receiptNo)}</b>` : ''}</div>
-                      ${r.lastMessage ? `<div class="tiny mt6" data-chat-id="${escHtml(r.id)}" style="cursor:pointer;padding:6px 10px;border-radius:10px;background:${r.unreadForUser ? 'rgba(239,68,68,.12)' : 'rgba(99,102,241,.08)'};border:1px solid ${r.unreadForUser ? 'rgba(239,68,68,.35)' : 'rgba(99,102,241,.18)'};">💬 <b>${escHtml(r.lastSenderRole || 'msg')}:</b> ${escHtml(r.lastMessage)}${r.unreadForUser ? ' <span style="color:#dc2626;font-weight:800;">(NEW)</span>' : ''}</div>` : ''}
                     </div>
                     <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                      <button type="button" class="btn btn-glass btn-xs" data-chat-id="${escHtml(r.id)}">💬 Chat${r.unreadForUser ? ' <span class="badge badge-warn" style="margin-left:4px;padding:1px 6px;font-size:10px;">NEW</span>' : ''}</button>
+                      <button type="button" class="btn btn-glass btn-xs" data-chat-id="${escHtml(r.id)}">💬 Chat${r.unreadForUser ? ' <span style="color:#ef4444;">●</span>' : ''}</button>
                       <button type="button" class="btn btn-danger btn-xs" data-revoke="${escHtml(r.id)}">${r.revokedByUser ? 'Locked ✓' : 'Revoke'}</button>
                     </div>
                   </div>
@@ -718,7 +717,6 @@ async function bootFirebase() {
                   <b>${escHtml(r.serviceName)}</b> <span class="badge badge-warn">${escHtml(r.status)}</span>
                   ${r.userUniqueId ? `<span class="badge badge-violet mono" style="margin-left:4px;">ID: ${escHtml(r.userUniqueId)}</span>` : ''}
                   <div class="tiny">${escHtml(r.applicantName)} · ${escHtml(r.applicantPhone)}</div>
-                  ${r.lastMessage ? `<div class="tiny mt6" data-op-chat="${escHtml(r.id)}" style="cursor:pointer;padding:6px 10px;border-radius:10px;background:${r.unreadForOp ? 'rgba(239,68,68,.12)' : 'rgba(99,102,241,.08)'};border:1px solid ${r.unreadForOp ? 'rgba(239,68,68,.35)' : 'rgba(99,102,241,.18)'};">💬 <b>${escHtml(r.lastSenderRole || 'msg')}:</b> ${escHtml(r.lastMessage)}${r.unreadForOp ? ' <span style="color:#dc2626;font-weight:800;">(NEW)</span>' : ''}</div>` : ''}
                   ${Array.isArray(r.docFiles) && r.docFiles.length ? `<div class="tiny mono" style="margin-top:6px;color:#0f766e;">${r.docFiles.map((df) => {
                     const uid = r.userUniqueId || 'SS';
                     const raw = String(df.docName || df.fileName || 'doc').toLowerCase();
@@ -742,7 +740,7 @@ async function bootFirebase() {
                   </div>
                 </div>
                 <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:flex-start;">
-                  <button type="button" class="btn btn-glass btn-xs" data-op-chat="${escHtml(r.id)}">💬 Chat${r.unreadForOp ? ' <span class="badge badge-warn" style="margin-left:4px;padding:1px 6px;font-size:10px;">NEW</span>' : ''}</button>
+                  <button type="button" class="btn btn-glass btn-xs" data-op-chat="${escHtml(r.id)}">💬 Chat${r.unreadForOp ? ' <span style="color:#ef4444;">●</span>' : ''}</button>
                   ${r.status !== 'completed' ? `<button type="button" class="btn btn-glass btn-xs" data-op-draft="${escHtml(r.id)}">📄 Send Draft</button>` : ''}
                   ${r.status === 'payment_submitted' ? `<button type="button" class="btn btn-teal btn-xs" data-op-vpay="${escHtml(r.id)}">✓ Verify Pay (${escHtml(r.utrNumber || '')})</button>` : ''}
                   ${r.status !== 'completed' ? `<button type="button" class="btn btn-primary btn-xs" data-op-done="${escHtml(r.id)}">🏁 Final Receipt</button>` : ''}
@@ -1358,7 +1356,7 @@ async function bootFirebase() {
             const statuses = ['submitted', 'processing', 'awaiting_payment', 'completed', 'rejected', 'cancelled'];
             mqBody.innerHTML = allReqs.length ? allReqs.map((r) => `
               <tr>
-                <td><b>${escHtml(r.serviceName || r.serviceId)}</b>${r.userUniqueId ? ` <span class="badge badge-violet mono" style="font-size:10px;">${escHtml(r.userUniqueId)}</span>` : ''}<div class="tiny">${escHtml(r.applicantName)} · ${escHtml(r.applicantPhone)}${Array.isArray(r.docFiles) && r.docFiles.length ? ` · 📎 ${r.docFiles.length} docs` : ''}${r.receiptNo ? ` · #${escHtml(r.receiptNo)}` : ''}</div>${r.lastMessage ? `<div class="tiny mt4" style="color:${r.unreadForAdmin ? '#dc2626' : '#0f766e'};font-weight:${r.unreadForAdmin ? '700' : '500'};">💬 <b>${escHtml(r.lastSenderRole || 'msg')}:</b> ${escHtml(r.lastMessage)}</div>` : ''}${r.encrypted ? `<div class="tiny mt4" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">${r.driveFolderUrl ? `<a class="badge badge-info" href="${escHtml(r.driveFolderUrl)}" target="_blank" rel="noopener">Drive Folder ↗</a>` : ''}<span class="badge badge-ok mono">🔑 ${escHtml(r.docPassword || '')}</span></div>` : ''}</td>
+                <td><b>${escHtml(r.serviceName || r.serviceId)}</b>${r.userUniqueId ? ` <span class="badge badge-violet mono" style="font-size:10px;">${escHtml(r.userUniqueId)}</span>` : ''}<div class="tiny">${escHtml(r.applicantName)} · ${escHtml(r.applicantPhone)}${Array.isArray(r.docFiles) && r.docFiles.length ? ` · 📎 ${r.docFiles.length} docs` : ''}${r.receiptNo ? ` · #${escHtml(r.receiptNo)}` : ''}</div>${r.encrypted ? `<div class="tiny mt4" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">${r.driveFolderUrl ? `<a class="badge badge-info" href="${escHtml(r.driveFolderUrl)}" target="_blank" rel="noopener">Drive Folder ↗</a>` : ''}<span class="badge badge-ok mono">🔑 ${escHtml(r.docPassword || '')}</span></div>` : ''}</td>
                 <td>
                   <select class="field" style="padding:5px 7px;font-size:12px;" data-req-st="${escHtml(r.id)}">
                     ${statuses.map((s) => `<option value="${s}" ${(r.status || 'submitted') === s ? 'selected' : ''}>${s}</option>`).join('')}
@@ -1370,7 +1368,7 @@ async function bootFirebase() {
                       <option value="">-- Assign Operator --</option>
                       ${cachedOps.filter((o) => o.active !== false).map((o) => `<option value="${escHtml(o.uid || o.id)}" ${r.assignedOperatorId === (o.uid || o.id) ? 'selected' : ''} ${o.uid ? '' : 'disabled'}>${escHtml(o.name)}${o.email ? ` (${escHtml(o.email)})` : ''}${o.uid ? '' : ' [UID missing]'}</option>`).join('')}
                     </select>
-                    <button type="button" class="btn btn-glass btn-xs" data-req-chat="${escHtml(r.id)}">💬${r.unreadForAdmin ? ' NEW' : ''}</button>
+                    <button type="button" class="btn btn-glass btn-xs" data-req-chat="${escHtml(r.id)}">💬${r.unreadForAdmin ? '●' : ''}</button>
                     <button type="button" class="btn btn-glass btn-xs" data-req-edit="${escHtml(r.id)}">Edit</button>
                     <button type="button" class="btn btn-danger btn-xs" data-req-del="${escHtml(r.id)}">Del</button>
                   </div>
@@ -1526,7 +1524,7 @@ async function bootFirebase() {
               return `<button type="button" class="glass" data-adm-chat="${escHtml(r.id)}" style="text-align:left;padding:11px 13px;border-radius:14px;border:1px solid ${r.unreadForAdmin ? 'rgba(239,68,68,.5)' : 'rgba(148,163,184,.25)'};cursor:pointer;display:flex;justify-content:space-between;gap:10px;align-items:center;width:100%;">
                 <div style="min-width:0;flex:1;">
                   <div style="font-weight:800;font-size:13.5px;">${escHtml(r.userUniqueId || 'SS')} · ${escHtml(r.applicantName || '')} ${r.unreadForAdmin ? '<span style="color:#ef4444;">●</span>' : ''}</div>
-                  <div class="tiny" style="margin-top:2px;color:${r.unreadForAdmin ? '#dc2626' : 'inherit'};font-weight:${r.unreadForAdmin ? '700' : '500'};word-break:break-word;"><b>${escHtml(r.lastSenderRole || '')}:</b> ${escHtml(r.lastMessage || '')}${r.unreadForAdmin ? ' <span class="badge badge-warn" style="margin-left:4px;padding:1px 6px;font-size:9px;">NEW</span>' : ''}</div>
+                  <div class="tiny muted" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"><b>${escHtml(r.lastSenderRole || '')}:</b> ${escHtml(r.lastMessage || '')}</div>
                   <div class="tiny" style="opacity:.75;">Operator: ${escHtml(op ? op.name : 'Unassigned')}</div>
                 </div>
                 <span class="tiny mono">${escHtml(t)}</span>
@@ -1538,144 +1536,6 @@ async function bootFirebase() {
             }));
           };
           renderAdminChats();
-
-          /* === ADMIN DASHBOARD CUSTOMIZER (Reorder + Resize + Save) === */
-          const initAdminCustomizer = () => {
-            const main = document.getElementById('admin-root');
-            if (!main || document.getElementById('adm-layout-bar')) return;
-            const STORE_KEY = 'sevasetu-admin-layout-v1';
-
-            // Collect all customizable dashboard cards inside admin-root
-            const rawCards = [...main.querySelectorAll('section.glass.card')];
-            if (!rawCards.length) return;
-
-            // Create clean unified CSS grid container holding customizable cards
-            const board = document.createElement('div');
-            board.id = 'adm-custom-board';
-            board.style.cssText = 'display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:16px;align-items:start;margin-top:14px;';
-
-            // Keep first header hero card at top (never hidden/squished), move the rest into board
-            const hero = rawCards[0];
-            const panels = rawCards.slice(1);
-            if (!panels.length) return;
-
-            // Inject toolbar right below hero
-            const toolbar = document.createElement('div');
-            toolbar.id = 'adm-layout-bar';
-            toolbar.className = 'glass';
-            toolbar.style.cssText = 'display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:10px 14px;border-radius:16px;margin-bottom:10px;';
-            toolbar.innerHTML = `
-              <span class="tiny" style="font-weight:700;">🧩 Dashboard Layout</span>
-              <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                <button type="button" class="btn btn-glass btn-xs" id="adm-edit-layout-btn">⚙ Customize Order &amp; Size</button>
-                <button type="button" class="btn btn-ghost btn-xs" id="adm-reset-layout-btn" style="display:none;">↺ Reset</button>
-              </div>`;
-            hero.insertAdjacentElement('afterend', toolbar);
-            toolbar.insertAdjacentElement('afterend', board);
-
-            // Assign stable IDs to every panel
-            const panelMap = new Map();
-            panels.forEach((el, idx) => {
-              const pid = el.id || ('adm-panel-' + idx);
-              el.dataset.admPid = pid;
-              panelMap.set(pid, el);
-              board.appendChild(el);
-            });
-
-            // Hide empty legacy columns wrapper left behind
-            main.querySelectorAll('.grid.cols-2').forEach((g) => { if (!g.querySelector('section')) g.style.display = 'none'; });
-
-            const loadLayout = () => {
-              try { return JSON.parse(localStorage.getItem(STORE_KEY) || '{}') || {}; } catch (_) { return {}; }
-            };
-            const saveLayout = (cfg) => {
-              try { localStorage.setItem(STORE_KEY, JSON.stringify(cfg)); } catch (_) {}
-            };
-
-            let editMode = false;
-            const defaultSpan = (pid) => (pid === 'kpis' || pid === 'service-price-panel' || pid === 'admin-chat-panel' || pid === 'space-mgmt-panel') ? 12 : 6;
-
-            const applyLayout = () => {
-              const cfg = loadLayout();
-              const order = Array.isArray(cfg.order) ? cfg.order : [];
-              const spans = cfg.spans || {};
-              const hidden = cfg.hidden || {};
-
-              const orderedIds = [...order.filter((id) => panelMap.has(id)), ...[...panelMap.keys()].filter((id) => !order.includes(id))];
-              orderedIds.forEach((pid) => {
-                const el = panelMap.get(pid);
-                if (!el) return;
-                board.appendChild(el);
-                const sp = Number(spans[pid] || defaultSpan(pid));
-                el.style.gridColumn = window.innerWidth <= 760 ? 'span 12' : `span ${sp}`;
-                el.style.display = (!editMode && hidden[pid]) ? 'none' : '';
-                el.style.opacity = hidden[pid] ? '0.45' : '1';
-                el.style.outline = editMode ? '2px dashed rgba(99,102,241,.55)' : '';
-                el.style.outlineOffset = editMode ? '2px' : '';
-
-                // Inject / toggle compact edit controls bar inside panel
-                let ctl = el.querySelector('.adm-card-ctl');
-                if (!ctl) {
-                  ctl = document.createElement('div');
-                  ctl.className = 'adm-card-ctl';
-                  ctl.style.cssText = 'display:none;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;margin-bottom:10px;padding:6px 8px;border-radius:10px;background:rgba(99,102,241,.14);font-size:11px;';
-                  ctl.innerHTML = `
-                    <div style="display:flex;gap:4px;">
-                      <button type="button" class="btn btn-glass btn-xs" data-mv="-1" title="Move up">↑</button>
-                      <button type="button" class="btn btn-glass btn-xs" data-mv="1" title="Move down">↓</button>
-                    </div>
-                    <div style="display:flex;gap:4px;">
-                      <button type="button" class="btn btn-glass btn-xs" data-sp="4">Small</button>
-                      <button type="button" class="btn btn-glass btn-xs" data-sp="6">Half</button>
-                      <button type="button" class="btn btn-glass btn-xs" data-sp="12">Full</button>
-                      <button type="button" class="btn btn-glass btn-xs" data-hg="1">Hide/Show</button>
-                    </div>`;
-                  el.prepend(ctl);
-                  ctl.querySelectorAll('[data-mv]').forEach((b) => b.addEventListener('click', () => {
-                    const cur = loadLayout();
-                    const list = [...orderedIds];
-                    const idx = list.indexOf(pid);
-                    const next = idx + Number(b.dataset.mv);
-                    if (next < 0 || next >= list.length) return;
-                    [list[idx], list[next]] = [list[next], list[idx]];
-                    cur.order = list;
-                    saveLayout(cur); applyLayout();
-                  }));
-                  ctl.querySelectorAll('[data-sp]').forEach((b) => b.addEventListener('click', () => {
-                    const cur = loadLayout();
-                    cur.spans = cur.spans || {};
-                    cur.spans[pid] = Number(b.dataset.sp);
-                    saveLayout(cur); applyLayout();
-                  }));
-                  ctl.querySelector('[data-hg]').addEventListener('click', () => {
-                    const cur = loadLayout();
-                    cur.hidden = cur.hidden || {};
-                    cur.hidden[pid] = !cur.hidden[pid];
-                    saveLayout(cur); applyLayout();
-                  });
-                }
-                ctl.style.display = editMode ? 'flex' : 'none';
-              });
-            };
-
-            const editBtn = document.getElementById('adm-edit-layout-btn');
-            const resetBtn = document.getElementById('adm-reset-layout-btn');
-            editBtn.addEventListener('click', () => {
-              editMode = !editMode;
-              editBtn.textContent = editMode ? '✓ Done Customizing' : '⚙ Customize Order & Size';
-              resetBtn.style.display = editMode ? '' : 'none';
-              applyLayout();
-            });
-            resetBtn.addEventListener('click', () => {
-              localStorage.removeItem(STORE_KEY);
-              applyLayout();
-              showToast('Layout reset to default!', 'ok');
-            });
-            window.addEventListener('resize', applyLayout);
-            applyLayout();
-          };
-          initAdminCustomizer();
-
           renderInbox();
           refreshKpis(formStats, reqCount);
           refreshAudit();
