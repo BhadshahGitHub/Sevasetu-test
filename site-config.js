@@ -7,11 +7,11 @@
 window.SEVASETU_SITE = {
   portalName: "SevaSetu CSC",
   // 91 ke saath 10-digit WhatsApp number (bina + ya space ke), e.g. "919876543210"
-  whatsappNumber: "",
-  callNumber: "",
-  businessEmail: "",
+  whatsappNumber: "9485648130",
+  callNumber: "9485648130",
+  businessEmail: "apexventures365@gmail.com",
   // Optional UPI ID, e.g. "yourname@okaxis"
-  upiId: "",
+  upiId: "8397008135@fam",
   // Default payment policy note shown on request submit
   paymentNote: "Pay via UPI after reviewing and approving your draft form.",
 };
