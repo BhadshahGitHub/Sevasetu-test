@@ -120,6 +120,8 @@ async function bootFirebase() {
     if (sp.driveUrl) window.SEVASETU_SITE.driveUrl = sp.driveUrl;
     if (sp.paymentNote) window.SEVASETU_SITE.paymentNote = sp.paymentNote;
     if (sp.scriptUrl) window.SEVASETU_SITE.scriptUrl = sp.scriptUrl;
+    if (sp.upiId) window.SEVASETU_SITE.upiId = sp.upiId;
+    if (sp.payeeName) window.SEVASETU_SITE.payeeName = sp.payeeName;
     window.SevaDirectScanner?.syncHeaderMeta?.();
   };
   // Load live Admin Space Management settings immediately on every page
@@ -423,6 +425,119 @@ async function bootFirebase() {
     });
   }
 
+
+  /* ============== SHARED CHAT + DRAFT/RECEIPT HELPERS ================== */
+  const compressChatImage = (file, maxW = 720, quality = 0.62) => new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      const scale = img.width > maxW ? maxW / img.width : 1;
+      const c = document.createElement('canvas');
+      c.width = Math.max(120, Math.round(img.width * scale));
+      c.height = Math.max(120, Math.round(img.height * scale));
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      resolve(c.toDataURL('image/jpeg', quality));
+    };
+    img.onerror = (e) => { URL.revokeObjectURL(url); reject(e); };
+    img.src = url;
+  });
+
+  const fileToBase64 = (file) => new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => {
+      const s = String(r.result || '');
+      const i = s.indexOf(',');
+      resolve(i >= 0 ? s.slice(i + 1) : s);
+    };
+    r.onerror = reject;
+    r.readAsDataURL(file);
+  });
+
+  const linkify = (text) => escHtml(text || '').replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener" style="color:#38bdf8;text-decoration:underline;">$1</a>');
+
+  async function openRequestChat(reqId, initialReq, myRole) {
+    const snap = await fsMod.getDoc(fsMod.doc(db, C.requests, reqId));
+    let req = snap.exists() ? { id: snap.id, ...snap.data() } : initialReq;
+    const msgs = Array.isArray(req.chatMessages) ? req.chatMessages : [];
+
+    // Clear my unread flag
+    const clearPatch = myRole === 'user' ? { unreadForUser: false } : (myRole === 'operator' ? { unreadForOp: false } : { unreadForAdmin: false });
+    try { await updateRequest(reqId, clearPatch); } catch (_) {}
+
+    const m = makeModal('fb-chat-modal', `💬 Chat · ${escHtml(req.userUniqueId || req.serviceName || 'Request')}`, `
+      <div class="tiny muted" style="margin:-6px 0 8px;">${escHtml(req.serviceName || '')} · ${escHtml(req.applicantName || '')}</div>
+      <div id="ch-body" style="max-height:50vh;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:10px;border-radius:14px;background:rgba(15,23,42,.06);margin-bottom:10px;"></div>
+      <div id="ch-img-prev" class="tiny" style="margin-bottom:6px;color:#059669;"></div>
+      <div style="display:flex;gap:6px;align-items:center;">
+        <label class="btn btn-glass btn-xs" style="cursor:pointer;padding:10px 11px;" title="Send image">📷<input id="ch-file" type="file" accept="image/*" style="display:none;" /></label>
+        <input id="ch-input" class="field" style="flex:1;min-width:0;" placeholder="Message ya link likho…" />
+        <button id="ch-send" type="button" class="btn btn-primary btn-xs" style="padding:10px 14px;">Send</button>
+      </div>`);
+
+    const bodyEl = m.querySelector('#ch-body');
+    const inp = m.querySelector('#ch-input');
+    const fileInp = m.querySelector('#ch-file');
+    const prevEl = m.querySelector('#ch-img-prev');
+    const sendBtn = m.querySelector('#ch-send');
+    let pendingImg = '';
+
+    const draw = (arr) => {
+      bodyEl.innerHTML = arr.length ? arr.map((x) => {
+        const mine = x.role === myRole;
+        const align = mine ? 'flex-end' : 'flex-start';
+        const bg = mine ? 'linear-gradient(135deg,#6366f1,#0ea5e9)' : '#fff';
+        const fg = mine ? '#fff' : '#0f172a';
+        const t = x.ts ? new Date(x.ts).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : '';
+        return `<div style="align-self:${align};max-width:82%;padding:8px 11px;border-radius:14px;background:${bg};color:${fg};box-shadow:0 2px 8px rgba(15,23,42,.08);">
+          <div style="font-size:10px;opacity:.75;font-weight:700;margin-bottom:2px;text-transform:uppercase;">${escHtml(x.role || 'user')} · ${escHtml(t)}</div>
+          ${x.image ? `<img src="${x.image}" alt="chat-img" style="max-width:210px;max-height:220px;border-radius:10px;display:block;margin-bottom:${x.text ? '5px' : '0'};cursor:pointer;" onclick="window.open('${x.image}','_blank')" />` : ''}
+          ${x.text ? `<div style="font-size:13px;line-height:1.4;word-break:break-word;">${linkify(x.text)}</div>` : ''}
+        </div>`;
+      }).join('') : `<div class="tiny muted center" style="padding:18px;">Abhi koi message nahi — neeche likh kar start karein!</div>`;
+      bodyEl.scrollTop = bodyEl.scrollHeight;
+    };
+
+    draw(msgs);
+
+    fileInp.addEventListener('change', async () => {
+      const f = fileInp.files?.[0];
+      if (!f) return;
+      prevEl.textContent = 'Compressing image…';
+      try {
+        pendingImg = await compressChatImage(f);
+        prevEl.textContent = `✓ Image ready (${Math.round(pendingImg.length * 0.75 / 1024)} KB) — Send dabao`;
+      } catch (_) {
+        pendingImg = '';
+        prevEl.textContent = 'Image load nahi hui.';
+      }
+    });
+
+    const doSend = async () => {
+      const text = inp.value.trim();
+      if (!text && !pendingImg) return;
+      sendBtn.disabled = true;
+      const newMsg = { role: myRole, text, image: pendingImg || '', ts: Date.now() };
+      const freshSnap = await fsMod.getDoc(fsMod.doc(db, C.requests, reqId));
+      const curList = (freshSnap.exists() && Array.isArray(freshSnap.data().chatMessages)) ? freshSnap.data().chatMessages : [];
+      const updated = [...curList.slice(-39), newMsg];
+      await updateRequest(reqId, {
+        chatMessages: updated,
+        lastMessage: text || '📷 Image sent',
+        lastSenderRole: myRole,
+        lastMessageAt: Date.now(),
+        unreadForUser: myRole !== 'user',
+        unreadForOp: myRole !== 'operator',
+        unreadForAdmin: myRole !== 'admin',
+      });
+      inp.value = ''; pendingImg = ''; fileInp.value = ''; prevEl.textContent = '';
+      sendBtn.disabled = false;
+      draw(updated);
+    };
+    sendBtn.addEventListener('click', doSend);
+    inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') doSend(); });
+  }
+
   /* ===================== 4. DASHBOARD / OPERATOR / ADMIN ================= */
   if (page === 'dashboard' || page === 'operator' || page === 'admin') {
     const bar = getFabBar();
@@ -481,21 +596,113 @@ async function bootFirebase() {
           const sec = document.createElement('section');
           sec.className = 'glass card'; sec.style.cssText = 'max-width:1100px;margin:20px auto;';
           const list = await fetchMyRequests(user.uid);
-          sec.innerHTML = `<h3 style="font-size:16px;font-weight:800;margin:0 0 10px;">📋 My Live Requests (${list.length})</h3>` + (
-            list.length ? list.map((r) => `
-              <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 0;border-top:1px solid rgba(15,23,42,.08);">
-                <div><b>${escHtml(r.serviceName || r.serviceId)}</b> <span class="badge badge-info">${escHtml(r.status)}</span>
-                <div class="tiny">Applicant: ${escHtml(r.applicantName)} · ${escHtml(dateLabelFrom(r.createdAt))}${r.receiptNo ? ` · Receipt: <b>${escHtml(r.receiptNo)}</b>` : ''}</div></div>
-                <button type="button" class="btn btn-danger btn-xs" data-revoke="${escHtml(r.id)}">${r.revokedByUser ? 'Locked ✓' : 'Revoke Access'}</button>
-              </div>`).join('')
-              : `<p class="tiny muted">Abhi koi live request nahi hai — Home page se koi form select karein.</p>`
-          );
+          const site = window.SEVASETU_SITE || {};
+          const renderDash = () => {
+            sec.innerHTML = `<h3 style="font-size:16px;font-weight:800;margin:0 0 10px;">📋 My Live Requests (${list.length})</h3>` + (
+              list.length ? list.map((r) => {
+                const draft = r.draft || null;
+                const rec = r.finalReceipt || null;
+                const totalFee = Number(r.totalFee || (Number(r.govtFee || 0) + Number(r.serviceFee || 0)) || 50);
+                const upiId = site.upiId || '';
+                const payee = site.payeeName || 'SevaSetu CSC';
+                const upiUri = upiId ? `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(payee)}&am=${totalFee}&cu=INR&tn=${encodeURIComponent(r.userUniqueId || r.id)}` : '';
+                return `
+                <div style="padding:14px 0;border-top:1px solid rgba(15,23,42,.1);">
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+                    <div>
+                      <b>${escHtml(r.serviceName || r.serviceId)}</b>
+                      <span class="badge badge-info" style="margin-left:4px;">${escHtml(r.status)}</span>
+                      ${r.userUniqueId ? `<span class="badge badge-violet mono" style="margin-left:4px;">${escHtml(r.userUniqueId)}</span>` : ''}
+                      <div class="tiny mt4">Applicant: ${escHtml(r.applicantName)} · ${escHtml(dateLabelFrom(r.createdAt))}${r.receiptNo ? ` · Receipt: <b>${escHtml(r.receiptNo)}</b>` : ''}</div>
+                    </div>
+                    <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                      <button type="button" class="btn btn-glass btn-xs" data-chat-id="${escHtml(r.id)}">💬 Chat${r.unreadForUser ? ' <span style="color:#ef4444;">●</span>' : ''}</button>
+                      <button type="button" class="btn btn-danger btn-xs" data-revoke="${escHtml(r.id)}">${r.revokedByUser ? 'Locked ✓' : 'Revoke'}</button>
+                    </div>
+                  </div>
+                  ${r.status === 'draft_review' && draft ? `
+                    <div class="glass mt8" style="padding:12px;border-radius:14px;border:1px solid rgba(245,158,11,.45);">
+                      <div style="font-weight:800;font-size:13px;margin-bottom:4px;">📄 Draft Ready for Check</div>
+                      ${draft.text ? `<div class="tiny mb6">${linkify(draft.text)}</div>` : ''}
+                      ${draft.link ? `<div class="tiny mb6"><a href="${escHtml(draft.link)}" target="_blank" rel="noopener" style="color:#0284c7;text-decoration:underline;">Open Draft Link ↗</a></div>` : ''}
+                      ${draft.fileUrl ? `<div class="tiny mb8"><a class="btn btn-glass btn-xs" href="${escHtml(draft.fileUrl)}" target="_blank" rel="noopener">View Attached Draft ↗</a></div>` : ''}
+                      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                        <button type="button" class="btn btn-primary btn-xs" data-approve-draft="${escHtml(r.id)}">✓ Approve Draft &amp; Pay</button>
+                        <button type="button" class="btn btn-glass btn-xs" data-chat-id="${escHtml(r.id)}">✏️ Something Wrong? Chat Operator</button>
+                      </div>
+                    </div>` : ''}
+                  ${r.status === 'payment_pending' ? `
+                    <div class="glass mt8" style="padding:12px;border-radius:14px;border:1px solid rgba(16,185,129,.45);">
+                      <div style="font-weight:800;font-size:13px;margin-bottom:6px;">💳 Pay Fee to Complete (Total: ₹${totalFee})</div>
+                      ${upiUri ? `
+                        <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:8px;">
+                          <img src="https://api.qrserver.com/v1/create-qr-code/?size=110x110&data=${encodeURIComponent(upiUri)}" alt="UPI QR" style="width:104px;height:104px;border-radius:10px;background:#fff;padding:4px;" />
+                          <div>
+                            <div class="tiny mono"><b>UPI:</b> ${escHtml(upiId)}</div>
+                            <a class="btn btn-teal btn-xs mt6" href="${upiUri}">Pay ₹${totalFee} via UPI App</a>
+                          </div>
+                        </div>` : `<div class="tiny muted mb6">Admin UPI ID abhi Space Management me set nahi hai.</div>`}
+                      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                        <input class="field" style="flex:1;min-width:160px;padding:7px 10px;font-size:12px;" id="utr-${escHtml(r.id)}" placeholder="Enter UTR / Transaction ID" />
+                        <button type="button" class="btn btn-primary btn-xs" data-paid="${escHtml(r.id)}">I Have Paid</button>
+                      </div>
+                    </div>` : ''}
+                  ${r.status === 'payment_submitted' ? `<div class="tiny mt6" style="color:#059669;">✓ Payment submitted (UTR: <b>${escHtml(r.utrNumber || '—')}</b>) — verification pending.</div>` : ''}
+                  ${r.status === 'completed' && rec ? `
+                    <div class="glass mt8" style="padding:12px;border-radius:14px;border:1px solid rgba(14,165,233,.4);">
+                      <div style="font-weight:800;font-size:13px;margin-bottom:4px;">✅ Final Receipt / Certificate Ready</div>
+                      ${rec.text ? `<div class="tiny mb6">${linkify(rec.text)}</div>` : ''}
+                      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                        ${rec.downloadUrl || rec.fileUrl ? `<a class="btn btn-primary btn-xs" href="${escHtml(rec.downloadUrl || rec.fileUrl)}" target="_blank" rel="noopener">⬇ Download Receipt / Cert</a>` : ''}
+                        ${rec.link ? `<a class="btn btn-glass btn-xs" href="${escHtml(rec.link)}" target="_blank" rel="noopener">Open Official Link ↗</a>` : ''}
+                      </div>
+                      <div class="tiny muted mt6">Note: 18 din tak download ke liye safe rahega, phir auto-delete hoga.</div>
+                    </div>` : ''}
+                </div>`;
+              }).join('')
+                : `<p class="tiny muted">Abhi koi live request nahi hai — Home page se koi form select karein.</p>`
+            );
+            sec.querySelectorAll('[data-chat-id]').forEach((b) => b.addEventListener('click', () => {
+              const r = list.find((x) => x.id === b.dataset.chatId);
+              if (r) openRequestChat(r.id, r, 'user');
+            }));
+            sec.querySelectorAll('[data-approve-draft]').forEach((b) => b.addEventListener('click', async () => {
+              const r = list.find((x) => x.id === b.dataset.approveDraft);
+              if (!r) return;
+              b.disabled = true; b.textContent = 'Approving…';
+              // Delete draft file immediately from Drive (privacy!)
+              const sp = window.SEVASETU_SITE || {};
+              if (sp.scriptUrl && r.draft?.fileId) {
+                try {
+                  await fetch(sp.scriptUrl, {
+                    method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify({ action: 'deleteDraft', fileId: r.draft.fileId }),
+                  });
+                } catch (_) {}
+              }
+              await updateRequest(r.id, { status: 'payment_pending', draftApproved: true, draftDeleted: true });
+              r.status = 'payment_pending'; r.draftApproved = true;
+              showToast('Draft approved & deleted from Drive! Ab payment karein.', 'ok');
+              renderDash();
+            }));
+            sec.querySelectorAll('[data-paid]').forEach((b) => b.addEventListener('click', async () => {
+              const rid = b.dataset.paid;
+              const utr = sec.querySelector(`#utr-${rid}`)?.value.trim() || '';
+              if (utr.length < 6) return showToast('Valid UTR / Transaction ID daalo', 'err');
+              await updateRequest(rid, { status: 'payment_submitted', utrNumber: utr, paidAt: Date.now(), paymentStatus: 'submitted' });
+              const r = list.find((x) => x.id === rid);
+              if (r) { r.status = 'payment_submitted'; r.utrNumber = utr; }
+              showToast('Payment submitted! Verification ke baad final receipt milegi.', 'ok');
+              renderDash();
+            }));
+            sec.querySelectorAll('[data-revoke]').forEach((b) => b.addEventListener('click', async () => {
+              await updateRequest(b.dataset.revoke, { revokedByUser: true, sessionActive: false });
+              await writeAuditLog({ userId: user.uid, action: 'user_revoked_access', targetId: b.dataset.revoke });
+              b.textContent = 'Locked ✓'; showToast('Operator access locked!', 'ok');
+            }));
+          };
+          renderDash();
           host.prepend(sec);
-          sec.querySelectorAll('[data-revoke]').forEach((b) => b.addEventListener('click', async () => {
-            await updateRequest(b.dataset.revoke, { revokedByUser: true, sessionActive: false });
-            await writeAuditLog({ userId: user.uid, action: 'user_revoked_access', targetId: b.dataset.revoke });
-            b.textContent = 'Locked ✓'; showToast('Operator access locked!', 'ok');
-          }));
         }
 
         if (page === 'operator') {
@@ -532,9 +739,11 @@ async function bootFirebase() {
                     ${r.encrypted && r.docPassword ? `<button type="button" class="btn btn-teal btn-xs" data-unlock-pw="${escHtml(r.docPassword)}" data-unlock-uid="${escHtml(r.userUniqueId || r.id)}" data-unlock-fid="${escHtml(r.driveFolderId || '')}" data-unlock-furl="${escHtml(r.driveFolderUrl || '')}">🔓 View &amp; Save Docs</button>` : ''}
                   </div>
                 </div>
-                <div style="display:flex;gap:6px;">
-                  <button type="button" class="btn btn-glass btn-xs" data-op-st="processing" data-id="${escHtml(r.id)}">Processing</button>
-                  <button type="button" class="btn btn-primary btn-xs" data-op-done="${escHtml(r.id)}">Complete + Receipt</button>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:flex-start;">
+                  <button type="button" class="btn btn-glass btn-xs" data-op-chat="${escHtml(r.id)}">💬 Chat${r.unreadForOp ? ' <span style="color:#ef4444;">●</span>' : ''}</button>
+                  ${r.status !== 'completed' ? `<button type="button" class="btn btn-glass btn-xs" data-op-draft="${escHtml(r.id)}">📄 Send Draft</button>` : ''}
+                  ${r.status === 'payment_submitted' ? `<button type="button" class="btn btn-teal btn-xs" data-op-vpay="${escHtml(r.id)}">✓ Verify Pay (${escHtml(r.utrNumber || '')})</button>` : ''}
+                  ${r.status !== 'completed' ? `<button type="button" class="btn btn-primary btn-xs" data-op-done="${escHtml(r.id)}">🏁 Final Receipt</button>` : ''}
                 </div>
               </div>`).join('')
               : `<p class="tiny muted">Abhi koi assigned live task nahi hai.</p>`
@@ -677,10 +886,107 @@ async function bootFirebase() {
               }
             });
           }));
-          sec.querySelectorAll('[data-op-st]').forEach((b) => b.addEventListener('click', async () => { await updateRequest(b.dataset.id, { status: b.dataset.opSt }); showToast('Status updated!', 'ok'); location.reload(); }));
-          sec.querySelectorAll('[data-op-done]').forEach((b) => b.addEventListener('click', async () => {
-            const no = prompt('Enter Official Application / Receipt Number:'); if (!no) return;
-            await updateRequest(b.dataset.opDone, { status: 'completed', receiptNo: no.trim() }); showToast('Completed!', 'ok'); location.reload();
+          sec.querySelectorAll('[data-op-chat]').forEach((b) => b.addEventListener('click', () => {
+            const r = list.find((x) => x.id === b.dataset.opChat);
+            if (r) openRequestChat(r.id, r, 'operator');
+          }));
+          sec.querySelectorAll('[data-op-vpay]').forEach((b) => b.addEventListener('click', async () => {
+            await updateRequest(b.dataset.opVpay, { paymentVerified: true, paymentStatus: 'verified' });
+            showToast('Payment verified!', 'ok'); location.reload();
+          }));
+          sec.querySelectorAll('[data-op-draft]').forEach((b) => b.addEventListener('click', () => {
+            const r = list.find((x) => x.id === b.dataset.opDraft);
+            if (!r) return;
+            const m = makeModal('fb-draft-modal', `📄 Send Draft for Check (${escHtml(r.userUniqueId || '')})`, `
+              <label class="tiny">Message for User (optional)</label>
+              <textarea id="dr-text" class="field" rows="2" style="width:100%;margin-bottom:8px;" placeholder="Please check name, DOB & photo carefully"></textarea>
+              <label class="tiny">Link (optional)</label>
+              <input id="dr-link" class="field" style="width:100%;margin-bottom:8px;" placeholder="https://..." />
+              <label class="tiny">Attach Draft File (Image / PDF — auto-deletes after User Approves!)</label>
+              <input id="dr-file" type="file" accept="image/*,application/pdf" class="field" style="width:100%;margin-bottom:10px;" />
+              <div class="tiny" id="dr-st" style="margin-bottom:8px;"></div>
+              <button id="dr-send" type="button" class="btn btn-primary btn-block">Send Draft to User</button>`);
+            m.querySelector('#dr-send').addEventListener('click', async () => {
+              const text = m.querySelector('#dr-text').value.trim();
+              const link = m.querySelector('#dr-link').value.trim();
+              const file = m.querySelector('#dr-file').files?.[0] || null;
+              const st = m.querySelector('#dr-st');
+              if (!text && !link && !file) return showToast('Text, link, ya file me se kam se kam 1 cheez do', 'err');
+              const btn = m.querySelector('#dr-send'); btn.disabled = true;
+              let fileUrl = '', fileId = '', fileName = '';
+              if (file) {
+                const sp = window.SEVASETU_SITE || {};
+                if (!sp.scriptUrl) { st.style.color = '#dc2626'; st.textContent = 'Admin Space Management me Apps Script URL set nahi hai.'; btn.disabled = false; return; }
+                st.textContent = 'Uploading draft to Drive…';
+                try {
+                  const b64 = await fileToBase64(file);
+                  const resp = await fetch(sp.scriptUrl, {
+                    method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify({ action: 'uploadDraft', name: `${r.userUniqueId || 'SS'}-draft-${file.name}`, mimeType: file.type || 'image/jpeg', dataBase64: b64 }),
+                  });
+                  const d = await resp.json();
+                  if (!d || !d.ok) throw new Error(d?.error || 'Draft upload failed');
+                  fileUrl = d.fileUrl || ''; fileId = d.fileId || ''; fileName = d.name || file.name;
+                } catch (err) {
+                  st.style.color = '#dc2626'; st.textContent = err.message; btn.disabled = false; return;
+                }
+              }
+              await updateRequest(r.id, {
+                status: 'draft_review',
+                draft: { text, link, fileUrl, fileId, fileName, sentAt: Date.now() },
+                lastMessage: '📄 Draft ready for check', lastSenderRole: 'operator', lastMessageAt: Date.now(), unreadForUser: true,
+              });
+              m.remove(); showToast('Draft sent to User!', 'ok'); location.reload();
+            });
+          }));
+          sec.querySelectorAll('[data-op-done]').forEach((b) => b.addEventListener('click', () => {
+            const r = list.find((x) => x.id === b.dataset.opDone);
+            if (!r) return;
+            const m = makeModal('fb-rec-modal', `🏁 Final Receipt / Certificate (${escHtml(r.userUniqueId || '')})`, `
+              <label class="tiny">Official Application / Receipt No</label>
+              <input id="rc-no" class="field" style="width:100%;margin-bottom:8px;" placeholder="e.g. APP-2026-1234" />
+              <label class="tiny">Message (optional)</label>
+              <textarea id="rc-text" class="field" rows="2" style="width:100%;margin-bottom:8px;" placeholder="Form submitted successfully!"></textarea>
+              <label class="tiny">Link (optional)</label>
+              <input id="rc-link" class="field" style="width:100%;margin-bottom:8px;" placeholder="https://..." />
+              <label class="tiny">Attach Receipt / Certificate (PDF / Image — saved 18 days)</label>
+              <input id="rc-file" type="file" accept="image/*,application/pdf" class="field" style="width:100%;margin-bottom:10px;" />
+              <div class="tiny" id="rc-st" style="margin-bottom:8px;"></div>
+              <button id="rc-send" type="button" class="btn btn-primary btn-block">Upload Final Receipt &amp; Complete</button>`);
+            m.querySelector('#rc-send').addEventListener('click', async () => {
+              const no = m.querySelector('#rc-no').value.trim();
+              const text = m.querySelector('#rc-text').value.trim();
+              const link = m.querySelector('#rc-link').value.trim();
+              const file = m.querySelector('#rc-file').files?.[0] || null;
+              const st = m.querySelector('#rc-st');
+              if (!no && !file && !link) return showToast('Receipt number, link ya file do', 'err');
+              const btn = m.querySelector('#rc-send'); btn.disabled = true;
+              let fileUrl = '', downloadUrl = '', fileId = '', fileName = '';
+              if (file) {
+                const sp = window.SEVASETU_SITE || {};
+                if (!sp.scriptUrl) { st.style.color = '#dc2626'; st.textContent = 'Apps Script URL set nahi hai.'; btn.disabled = false; return; }
+                st.textContent = 'Uploading final receipt to Drive…';
+                try {
+                  const b64 = await fileToBase64(file);
+                  const resp = await fetch(sp.scriptUrl, {
+                    method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify({ action: 'uploadReceipt', name: `${r.userUniqueId || 'SS'}-receipt-${file.name}`, mimeType: file.type || 'application/pdf', dataBase64: b64 }),
+                  });
+                  const d = await resp.json();
+                  if (!d || !d.ok) throw new Error(d?.error || 'Receipt upload failed');
+                  fileUrl = d.fileUrl || ''; downloadUrl = d.downloadUrl || fileUrl; fileId = d.fileId || ''; fileName = d.name || file.name;
+                } catch (err) {
+                  st.style.color = '#dc2626'; st.textContent = err.message; btn.disabled = false; return;
+                }
+              }
+              await updateRequest(r.id, {
+                status: 'completed',
+                receiptNo: no,
+                finalReceipt: { text, link, fileUrl, downloadUrl, fileId, fileName, sentAt: Date.now() },
+                lastMessage: '✅ Final receipt ready!', lastSenderRole: 'operator', lastMessageAt: Date.now(), unreadForUser: true,
+              });
+              m.remove(); showToast('Completed & Receipt sent!', 'ok'); location.reload();
+            });
           }));
         }
 
@@ -1062,6 +1368,7 @@ async function bootFirebase() {
                       <option value="">-- Assign Operator --</option>
                       ${cachedOps.filter((o) => o.active !== false).map((o) => `<option value="${escHtml(o.uid || o.id)}" ${r.assignedOperatorId === (o.uid || o.id) ? 'selected' : ''} ${o.uid ? '' : 'disabled'}>${escHtml(o.name)}${o.email ? ` (${escHtml(o.email)})` : ''}${o.uid ? '' : ' [UID missing]'}</option>`).join('')}
                     </select>
+                    <button type="button" class="btn btn-glass btn-xs" data-req-chat="${escHtml(r.id)}">💬${r.unreadForAdmin ? '●' : ''}</button>
                     <button type="button" class="btn btn-glass btn-xs" data-req-edit="${escHtml(r.id)}">Edit</button>
                     <button type="button" class="btn btn-danger btn-xs" data-req-del="${escHtml(r.id)}">Del</button>
                   </div>
@@ -1078,6 +1385,10 @@ async function bootFirebase() {
               await updateRequest(sel.dataset.assignSel, { assignedOperatorId: sel.value, status: 'processing' });
               await writeAuditLog({ userId: user.uid, action: 'admin_assigned_operator', targetId: sel.dataset.assignSel, note: sel.value });
               showToast('Operator assigned!', 'ok'); renderMasterQueue(); refreshAudit();
+            }));
+            mqBody.querySelectorAll('[data-req-chat]').forEach((b) => b.addEventListener('click', () => {
+              const found = cachedReqs[b.dataset.reqChat];
+              if (found) openRequestChat(found.id, found, 'admin');
             }));
             mqBody.querySelectorAll('[data-req-edit]').forEach((b) => b.addEventListener('click', () => {
               const found = cachedReqs[b.dataset.reqEdit];
@@ -1163,6 +1474,8 @@ async function bootFirebase() {
             const call = document.getElementById('sm-call');
             const drive = document.getElementById('sm-drive');
             const scriptUrl = document.getElementById('sm-script-url');
+            const upiIdEl = document.getElementById('sm-upi-id');
+            const payeeEl = document.getElementById('sm-payee');
             const upi = document.getElementById('sm-upi');
             const st = document.getElementById('sm-status');
             const btn = document.getElementById('sm-save-btn');
@@ -1173,6 +1486,8 @@ async function bootFirebase() {
             call.value = cur.callNumber || fallback.callNumber || '';
             drive.value = cur.driveUrl || fallback.driveUrl || '';
             if (scriptUrl) scriptUrl.value = cur.scriptUrl || fallback.scriptUrl || '';
+            if (upiIdEl) upiIdEl.value = cur.upiId || fallback.upiId || '';
+            if (payeeEl) payeeEl.value = cur.payeeName || fallback.payeeName || 'SevaSetu CSC';
             upi.value = cur.paymentNote || fallback.paymentNote || '';
             btn?.addEventListener('click', async () => {
               const payload = {
@@ -1181,6 +1496,8 @@ async function bootFirebase() {
                 callNumber: call.value.trim(),
                 driveUrl: drive.value.trim(),
                 scriptUrl: scriptUrl ? scriptUrl.value.trim() : '',
+                upiId: upiIdEl ? upiIdEl.value.trim() : '',
+                payeeName: payeeEl ? payeeEl.value.trim() : 'SevaSetu CSC',
                 paymentNote: upi.value.trim(),
               };
               await saveSpaceConfig(payload);
@@ -1193,6 +1510,32 @@ async function bootFirebase() {
           };
           initSpaceMgmt();
           renderSvcPrices();
+          const renderAdminChats = () => {
+            const box = document.getElementById('admin-chat-inbox');
+            const cnt = document.getElementById('admin-chat-count');
+            if (!box) return;
+            const threads = Object.values(cachedReqs)
+              .filter((r) => (Array.isArray(r.chatMessages) && r.chatMessages.length) || r.lastMessage)
+              .sort((a, b) => (b.lastMessageAt || 0) - (a.lastMessageAt || 0));
+            if (cnt) cnt.textContent = `${threads.length} active`;
+            box.innerHTML = threads.length ? threads.map((r) => {
+              const op = cachedOps.find((o) => (o.uid || o.id) === r.assignedOperatorId);
+              const t = r.lastMessageAt ? new Date(r.lastMessageAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : '';
+              return `<button type="button" class="glass" data-adm-chat="${escHtml(r.id)}" style="text-align:left;padding:11px 13px;border-radius:14px;border:1px solid ${r.unreadForAdmin ? 'rgba(239,68,68,.5)' : 'rgba(148,163,184,.25)'};cursor:pointer;display:flex;justify-content:space-between;gap:10px;align-items:center;width:100%;">
+                <div style="min-width:0;flex:1;">
+                  <div style="font-weight:800;font-size:13.5px;">${escHtml(r.userUniqueId || 'SS')} · ${escHtml(r.applicantName || '')} ${r.unreadForAdmin ? '<span style="color:#ef4444;">●</span>' : ''}</div>
+                  <div class="tiny muted" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"><b>${escHtml(r.lastSenderRole || '')}:</b> ${escHtml(r.lastMessage || '')}</div>
+                  <div class="tiny" style="opacity:.75;">Operator: ${escHtml(op ? op.name : 'Unassigned')}</div>
+                </div>
+                <span class="tiny mono">${escHtml(t)}</span>
+              </button>`;
+            }).join('') : `<div class="tiny muted" style="padding:8px;">Abhi koi live chat message nahi hai.</div>`;
+            box.querySelectorAll('[data-adm-chat]').forEach((b) => b.addEventListener('click', () => {
+              const r = cachedReqs[b.dataset.admChat];
+              if (r) openRequestChat(r.id, r, 'admin');
+            }));
+          };
+          renderAdminChats();
           renderInbox();
           refreshKpis(formStats, reqCount);
           refreshAudit();
