@@ -190,6 +190,7 @@
       email: String(s.email || s.supportEmail || '').trim(),
       whatsapp: String(s.whatsappNumber || '').replace(/[^0-9]/g, ''),
       driveUrl: String(s.driveUrl || '').trim(),
+      scriptUrl: String(s.scriptUrl || '').trim(),
       defaultChannel: String(s.defaultChannel || 'email').toLowerCase(),
     };
   }
@@ -232,7 +233,8 @@
       if (uidBadge) uidBadge.textContent = `ID: ${uniqueId}`;
       const sp = getAdminSpace();
       if (destBadge) {
-        if (selectedChannel === 'whatsapp') destBadge.textContent = sp.whatsapp ? `→ WA: +${sp.whatsapp}` : '→ Admin WhatsApp (set in Space Mgmt)';
+        if (sp.scriptUrl) destBadge.textContent = '🔒 Auto Drive Vault (AES-256)';
+        else if (selectedChannel === 'whatsapp') destBadge.textContent = sp.whatsapp ? `→ WA: +${sp.whatsapp}` : '→ Admin WhatsApp (set in Space Mgmt)';
         else destBadge.textContent = sp.email ? `→ ${sp.email}` : '→ Admin Email (set in Space Mgmt)';
       }
       const readyCount = docs.filter((d) => !!d.blob).length;
@@ -460,7 +462,47 @@
       if (statusEl) { statusEl.style.color = '#475569'; statusEl.textContent = 'Submitting request to Admin…'; }
 
       try {
-        // 1. Save request + Unique ID + standardized filenames in Firestore if live
+        const sp = getAdminSpace();
+        let docPassword = '';
+        let driveFolderUrl = '';
+        let driveFolderId = '';
+        let encryptedUploaded = false;
+
+        // 1. If Admin configured Google Apps Script URL, encrypt in browser (AES-256) & upload directly to Drive!
+        if (ready.length && sp.scriptUrl && window.SevaVaultCrypto) {
+          try {
+            docPassword = window.SevaVaultCrypto.generatePassword();
+            const encFiles = [];
+            for (let i = 0; i < ready.length; i++) {
+              const d = ready[i];
+              if (statusEl) { statusEl.style.color = '#475569'; statusEl.textContent = `Encrypting ${i + 1}/${ready.length} (AES-256)…`; }
+              const encBlob = await window.SevaVaultCrypto.encryptBlob(d.blob, docPassword);
+              const b64 = await window.SevaVaultCrypto.blobToBase64(encBlob);
+              const encName = d.fileName + '.enc';
+              encFiles.push({ name: encName, dataBase64: b64, mimeType: 'application/octet-stream' });
+              docFiles[i].encFileName = encName;
+            }
+            if (statusEl) { statusEl.style.color = '#475569'; statusEl.textContent = 'Uploading password-locked folder to Drive…'; }
+            const folderName = `${uniqueId}_${slug(appName)}`;
+            const resp = await fetch(sp.scriptUrl, {
+              method: 'POST',
+              headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+              body: JSON.stringify({ folderName, driveUrl: sp.driveUrl, files: encFiles }),
+            });
+            const data = await resp.json();
+            if (data && data.ok) {
+              driveFolderUrl = data.folderUrl || '';
+              driveFolderId = data.folderId || '';
+              encryptedUploaded = true;
+            } else {
+              console.warn('[SevaSetu] Drive Vault upload returned error:', data);
+            }
+          } catch (upErr) {
+            console.warn('[SevaSetu] Drive Vault upload failed, falling back to share:', upErr);
+          }
+        }
+
+        // 2. Save request + Unique ID + Drive link + Password in Firestore (RBAC protected!)
         if (window.SevaFirebase && window.SevaFirebase.ready) {
           if (!window.SevaFirebase.auth.currentUser) await window.SevaFirebase.signInWithGoogle();
           await window.SevaFirebase.submitRequest({
@@ -471,12 +513,24 @@
             notes: appNote,
             userUniqueId: uniqueId,
             docFiles,
-            sendChannel: selectedChannel,
+            docPassword: encryptedUploaded ? docPassword : '',
+            driveFolderUrl,
+            driveFolderId,
+            encrypted: encryptedUploaded,
+            sendChannel: encryptedUploaded ? 'drive_vault' : selectedChannel,
           });
         }
 
-        // 2. Build summary text with Unique ID & exact filenames
-        const sp = getAdminSpace();
+        if (encryptedUploaded) {
+          if (statusEl) {
+            statusEl.style.color = '#059669';
+            statusEl.innerHTML = `🔒 Locked &amp; uploaded to Drive! <b>ID: ${esc(uniqueId)}</b> · Password: <b>${esc(docPassword)}</b>`;
+          }
+          setTimeout(() => { location.href = 'dashboard.html'; }, 2400);
+          return;
+        }
+
+        // 3. Fallback when Drive script isn't set or failed: build summary text & share via WA/Email
         const summaryText = [
           `SevaSetu Application Request`,
           `Unique ID: ${uniqueId}`,
