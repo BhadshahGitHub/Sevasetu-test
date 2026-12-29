@@ -1,285 +1,563 @@
 /* ==========================================================================
-   SevaSetu — Real-Time AI-Assisted Camera Scanner (scanner-real.js v10)
-   - Analyzes ACTUAL live video frames via <canvas> every 450ms:
-     * Brightness (dark vs glare detection)
-     * Sharpness / blur (neighbor pixel gradient energy)
-   - Optional Auto-Capture when live frame is sharp & well-lit
-   - Exact target-KB JPEG resize/compress (client-side, zero server cost)
-   - Direct Send via WhatsApp / Gmail (Web Share API file attach on mobile)
+   SevaSetu — Direct Smart Document Scanner v12 (Zero 5-Step Wizard!)
+   - Form select → Required docs list → tap "Scan" beside each doc
+   - Opens live rear camera immediately (no scripted "Guide" step!)
+   - Real-time <canvas> frame analyzer (brightness / glare / sharpness)
+   - Dynamic Hindi/English voice guidance (toggleable) + auto-capture toggle
+   - Auto-crop to framing box + auto-resize/compress to exact target KB JPEG
+   - Double-side support: Front → Back → auto-merge onto 1 clean white page
+   - Standardized filenames: {UniqueID}_{ApplicantName}_{DocName}.jpg
+   - Single "Download All" & "Send All & Submit" routed to Admin Space Mgmt
    ========================================================================== */
-(function () {
-  if (document.body?.dataset?.page !== 'request') return;
+(() => {
+  'use strict';
 
-  const PRESETS = {
-    photo:     { label: 'Passport Photo (350×450 · ≤50 KB)',  w: 350,  h: 450,  maxKB: 50 },
-    signature: { label: 'Signature (140×60 · ≤20 KB)',        w: 140,  h: 60,   maxKB: 20 },
-    aadhaar:   { label: 'Aadhaar / ID (1200px · ≤150 KB)',    w: 1200, h: 0,    maxKB: 150 },
-    marksheet: { label: 'Marksheet / Doc (1200px · ≤200 KB)', w: 1200, h: 0,    maxKB: 200 },
-  };
+  const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
+  const slug = (s) => String(s || 'doc').trim().replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 32) || 'doc';
 
-  let lastSpeak = '';
-  let lastSpeakAt = 0;
-  function speakLive(text, enabled) {
+  function getOrCreateUserId() {
+    try {
+      const fbUser = JSON.parse(localStorage.getItem('csc-user') || 'null');
+      if (fbUser && fbUser.uid) {
+        const derived = 'SS-' + fbUser.uid.replace(/[^a-zA-Z0-9]/g, '').slice(0, 6).toUpperCase();
+        localStorage.setItem('sevasetu-unique-id', derived);
+        return derived;
+      }
+      let existing = localStorage.getItem('sevasetu-unique-id');
+      if (!existing) {
+        const rand = Math.random().toString(36).slice(2, 6).toUpperCase();
+        existing = 'SS-' + rand + Date.now().toString(36).slice(-2).toUpperCase();
+        localStorage.setItem('sevasetu-unique-id', existing);
+      }
+      return existing;
+    } catch (_) {
+      return 'SS-USER';
+    }
+  }
+
+  function inferSpec(name) {
+    const n = String(name || '').toLowerCase();
+    if (n.includes('photo') && !n.includes('id')) return { targetKB: 40, minKB: 15, maxW: 600, ratio: 3.5 / 4.5, doubleSide: false, label: 'JPG · ≤40 KB' };
+    if (n.includes('sign')) return { targetKB: 20, minKB: 5, maxW: 600, ratio: 3.5 / 1.5, doubleSide: false, label: 'JPG · ≤20 KB' };
+    if (n.includes('aadhaar') || n.includes('aadhar') || n.includes('voter') || n.includes('license') || n.includes('driving') || n.includes('pan') || n.includes('id card') || n.includes('family id') || n.includes('ppp')) {
+      return { targetKB: 80, minKB: 20, maxW: 1200, ratio: 1.586, doubleSide: true, label: 'JPG · ≤80 KB · Front+Back' };
+    }
+    if (n.includes('passbook') || n.includes('bank')) return { targetKB: 100, minKB: 20, maxW: 1280, ratio: 1.45, doubleSide: false, label: 'JPG · ≤100 KB' };
+    return { targetKB: 100, minKB: 20, maxW: 1240, ratio: 1 / 1.32, doubleSide: false, label: 'JPG · ≤100 KB' };
+  }
+
+  function speakHi(text, enabled) {
     if (!enabled) return;
-    const now = Date.now();
-    if (text === lastSpeak && now - lastSpeakAt < 4500) return;
-    lastSpeak = text; lastSpeakAt = now;
     try {
       if (!('speechSynthesis' in window)) return;
       speechSynthesis.cancel();
       const u = new SpeechSynthesisUtterance(text);
-      u.lang = 'hi-IN'; u.rate = 0.98;
+      u.lang = 'hi-IN'; u.rate = 1.03;
       speechSynthesis.speak(u);
     } catch (_) {}
   }
 
-  /* ---- Real Live Frame Quality Analyzer (runs on actual video pixels) --- */
   const probeCanvas = document.createElement('canvas');
-  probeCanvas.width = 160; probeCanvas.height = 120;
   const probeCtx = probeCanvas.getContext('2d', { willReadFrequently: true });
 
   function analyzeFrame(video) {
-    if (!video || video.readyState < 2 || !video.videoWidth) {
-      return { score: 0, msg: 'Camera start ho raha hai…', color: '#475569', ready: false };
-    }
-    probeCtx.drawImage(video, 0, 0, 160, 120);
-    const data = probeCtx.getImageData(0, 0, 160, 120).data;
-    let sumLuma = 0, blown = 0, edges = 0;
-    const total = 160 * 120;
-    const luma = new Float32Array(total);
-    for (let i = 0, p = 0; i < data.length; i += 4, p++) {
-      const y = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
-      luma[p] = y; sumLuma += y;
-      if (y > 246) blown++;
-    }
-    const avg = sumLuma / total;
-    const glarePct = (blown / total) * 100;
-    for (let r = 1; r < 119; r++) {
-      for (let c = 1; c < 159; c++) {
-        const idx = r * 160 + c;
-        const gx = Math.abs(luma[idx + 1] - luma[idx - 1]);
-        const gy = Math.abs(luma[idx + 160] - luma[idx - 160]);
-        edges += gx + gy;
+    const w = 120, h = 90;
+    probeCanvas.width = w; probeCanvas.height = h;
+    probeCtx.drawImage(video, 0, 0, w, h);
+    const data = probeCtx.getImageData(0, 0, w, h).data;
+    let sum = 0, glare = 0, edge = 0;
+    const total = w * h;
+    for (let i = 0; i < data.length; i += 4) {
+      const lum = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+      sum += lum;
+      if (lum > 246) glare++;
+      if (i >= 4 && (i / 4) % w !== 0) {
+        const prev = 0.299 * data[i - 4] + 0.587 * data[i - 3] + 0.114 * data[i - 2];
+        edge += Math.abs(lum - prev);
       }
     }
-    const sharpness = edges / total;
-
-    if (avg < 55) return { score: 25, msg: 'रोशनी कम है — लाइट की तरफ ले जाएँ', color: '#d97706', ready: false };
-    if (glarePct > 18) return { score: 35, msg: 'चमक (Glare) ज़्यादा है — थोड़ा एंगल बदलें', color: '#d97706', ready: false };
-    if (sharpness < 14) return { score: 45, msg: 'फोटो धुंधली है — हाथ सीधा और स्थिर रखें', color: '#dc2626', ready: false };
-    const score = Math.min(100, Math.round(55 + Math.min(35, sharpness * 1.1) + (avg >= 85 && avg <= 200 ? 10 : 0)));
-    return { score, msg: 'बिल्कुल साफ है! फोटो कैप्चर करें ✓', color: '#059669', ready: score >= 75 };
+    const avg = sum / total;
+    const glarePct = (glare / total) * 100;
+    const sharp = edge / total;
+    let msg = 'Perfect! Steady rakhein', color = '#10b981', score = 92, voice = 'Perfect, ab photo click ho rahi hai';
+    if (avg < 68) { msg = 'Roshni kam hai — bright light me layein'; color = '#f59e0b'; score = 38; voice = 'Roshni kam hai, thodi roshni me laayein'; }
+    else if (glarePct > 14) { msg = 'Flash/glare aa raha hai — halka tilt karein'; color = '#f59e0b'; score = 46; voice = 'Chamak aa rahi hai, halka sa tedha karein'; }
+    else if (sharp < 5.5) { msg = 'Thoda blur hai — phone halka peeche aur steady rakhein'; color = '#ef4444'; score = 42; voice = 'Phone ko halka sa seedha aur steady rakhein'; }
+    else if (avg > 218) { msg = 'Over-bright hai — direct flash se door rakhein'; color = '#f59e0b'; score = 55; voice = 'Bahut tez roshni hai, thoda chhaya me laayein'; }
+    return { score, msg, color, voice };
   }
 
-  function compressToTargetKB(imgSource, preset) {
-    return new Promise((resolve) => {
-      const srcW = imgSource.videoWidth || imgSource.naturalWidth || imgSource.width;
-      const srcH = imgSource.videoHeight || imgSource.naturalHeight || imgSource.height;
-      if (!srcW || !srcH) return resolve(null);
-      const canvas = document.createElement('canvas');
-      let tw = preset.w, th = preset.h;
-      if (!th) {
-        const scale = Math.min(1, tw / srcW);
-        tw = Math.round(srcW * scale); th = Math.round(srcH * scale);
-      }
-      canvas.width = tw; canvas.height = th;
-      const ctx = canvas.getContext('2d');
-      ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, tw, th);
-      const srcRatio = srcW / srcH, dstRatio = tw / th;
-      let sx = 0, sy = 0, sw = srcW, sh = srcH;
-      if (preset.h) {
-        if (srcRatio > dstRatio) { sw = Math.round(srcH * dstRatio); sx = Math.round((srcW - sw) / 2); }
-        else { sh = Math.round(srcW / dstRatio); sy = Math.round((srcH - sh) / 2); }
-      }
-      ctx.drawImage(imgSource, sx, sy, sw, sh, 0, 0, tw, th);
-
-      let quality = 0.92;
-      const encode = () => {
-        canvas.toBlob((blob) => {
-          if (!blob) return resolve(null);
-          if (blob.size / 1024 <= preset.maxKB || quality <= 0.25) {
-            resolve({ blob, width: tw, height: th, sizeKB: (blob.size / 1024).toFixed(1) });
-          } else { quality -= 0.08; encode(); }
-        }, 'image/jpeg', quality);
-      };
-      encode();
-    });
+  // Crops centered frame matching the visible guide rectangle
+  function cropFromVideo(video, targetRatio) {
+    const vw = video.videoWidth || 1280;
+    const vh = video.videoHeight || 720;
+    // Guide occupies ~84% width or ~74% height inside video
+    let cw = vw * 0.86;
+    let ch = cw / targetRatio;
+    if (ch > vh * 0.8) {
+      ch = vh * 0.8;
+      cw = ch * targetRatio;
+    }
+    const sx = Math.max(0, (vw - cw) / 2);
+    const sy = Math.max(0, (vh - ch) / 2);
+    const c = document.createElement('canvas');
+    c.width = Math.round(cw);
+    c.height = Math.round(ch);
+    const ctx = c.getContext('2d');
+    ctx.drawImage(video, sx, sy, cw, ch, 0, 0, c.width, c.height);
+    return c;
   }
 
-  function openRealScanner() {
-    document.getElementById('real-scanner-modal')?.remove();
-    let stream = null, timer = null, lastOut = null, lastBlobUrl = null, stableTicks = 0;
+  function cropFromImage(img, targetRatio) {
+    const iw = img.naturalWidth || img.width || 1000;
+    const ih = img.naturalHeight || img.height || 700;
+    // Keep full image safely scaled on white background without cutting off document edges
+    const c = document.createElement('canvas');
+    c.width = iw; c.height = ih;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, iw, ih);
+    ctx.drawImage(img, 0, 0);
+    return c;
+  }
 
-    const modal = document.createElement('div');
-    modal.id = 'real-scanner-modal';
-    modal.style.cssText = 'position:fixed;inset:0;z-index:1350;display:grid;place-items:center;background:rgba(15,23,42,.62);backdrop-filter:blur(10px);padding:10px;';
-    modal.innerHTML = `
-      <div class="glass" style="width:100%;max-width:490px;max-height:94vh;overflow-y:auto;padding:16px;border-radius:22px;background:rgba(255,255,255,.97);color:#0f172a;box-shadow:0 24px 60px rgba(15,23,42,.32);">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-          <h3 style="margin:0;font-size:16px;font-weight:800;">📷 Live Smart Scanner</h3>
-          <button id="rs-close" type="button" style="border:none;background:none;font-size:24px;cursor:pointer;line-height:1;">×</button>
-        </div>
-        <select id="rs-preset" class="field" style="width:100%;margin-bottom:8px;">
-          ${Object.entries(PRESETS).map(([k, v]) => `<option value="${k}">${v.label}</option>`).join('')}
-        </select>
-        <div style="position:relative;border-radius:16px;overflow:hidden;background:#0f172a;aspect-ratio:4/3;display:grid;place-items:center;margin-bottom:8px;">
-          <video id="rs-video" autoplay playsinline muted style="width:100%;height:100%;object-fit:cover;display:none;"></video>
-          <img id="rs-preview" alt="Resized preview" style="max-width:100%;max-height:100%;display:none;" />
-          <div id="rs-frame" style="position:absolute;inset:10%;border:2px dashed rgba(255,255,255,.85);border-radius:14px;pointer-events:none;transition:border-color .2s;"></div>
-          <span id="rs-empty" style="color:#cbd5e1;font-size:12.5px;padding:12px;text-align:center;">Starting camera… ya neeche Gallery / File chuno</span>
-        </div>
-        <div style="padding:8px 10px;border-radius:12px;background:rgba(15,23,42,.06);margin-bottom:8px;">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:12px;font-weight:700;">
-            <span id="rs-live-msg">Live frame check waiting…</span>
-            <span id="rs-score" class="mono">0%</span>
-          </div>
-          <div style="height:6px;border-radius:99px;background:rgba(15,23,42,.12);margin-top:6px;overflow:hidden;">
-            <div id="rs-bar" style="height:100%;width:0%;background:#6366f1;transition:width .25s,background .25s;"></div>
-          </div>
-        </div>
-        <div style="display:flex;gap:12px;flex-wrap:wrap;font-size:12px;margin-bottom:8px;">
-          <label style="display:flex;align-items:center;gap:5px;cursor:pointer;"><input id="rs-auto" type="checkbox" checked /> Auto-Capture</label>
-          <label style="display:flex;align-items:center;gap:5px;cursor:pointer;"><input id="rs-voice" type="checkbox" checked /> Hindi Audio</label>
-        </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
-          <button id="rs-capture" type="button" class="btn btn-primary btn-sm" style="flex:1;display:none;">Capture Now</button>
-          <button id="rs-retry" type="button" class="btn btn-glass btn-sm" style="flex:1;display:none;">Retake</button>
-          <label class="btn btn-glass btn-sm" style="flex:1;text-align:center;cursor:pointer;display:grid;place-items:center;">
-            Gallery / File <input id="rs-file" type="file" accept="image/*" capture="environment" style="display:none;" />
-          </label>
-        </div>
-        <div id="rs-result" class="tiny" style="min-height:18px;text-align:center;"></div>
-        <div id="rs-actions" style="display:none;gap:8px;flex-wrap:wrap;margin-top:8px;">
-          <a id="rs-download" class="btn btn-glass btn-sm" style="flex:1;justify-content:center;" download="sevasetu-ready.jpg">Download JPG</a>
-          <button id="rs-wa" type="button" class="btn btn-teal btn-sm" style="flex:1;">Send WhatsApp</button>
-          <button id="rs-mail" type="button" class="btn btn-primary btn-sm" style="flex:1;">Send Gmail</button>
-        </div>
-      </div>`;
-    document.body.appendChild(modal);
+  // Merges Front + Back canvases onto ONE clean white page (vertical card sheet)
+  function mergeTwoSides(frontCanvas, backCanvas) {
+    const pad = 36;
+    const gap = 34;
+    const maxW = Math.max(frontCanvas.width, backCanvas.width, 900);
+    const fH = Math.round((frontCanvas.height / frontCanvas.width) * (maxW - pad * 2));
+    const bH = Math.round((backCanvas.height / backCanvas.width) * (maxW - pad * 2));
+    const out = document.createElement('canvas');
+    out.width = maxW;
+    out.height = pad + fH + gap + bH + pad;
+    const ctx = out.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, out.width, out.height);
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.lineWidth = 2;
+    ctx.drawImage(frontCanvas, pad, pad, maxW - pad * 2, fH);
+    ctx.strokeRect(pad, pad, maxW - pad * 2, fH);
+    ctx.drawImage(backCanvas, pad, pad + fH + gap, maxW - pad * 2, bH);
+    ctx.strokeRect(pad, pad + fH + gap, maxW - pad * 2, bH);
+    return out;
+  }
 
-    const stopCam = () => {
-      if (timer) { clearInterval(timer); timer = null; }
-      if (stream) { stream.getTracks().forEach((t) => t.stop()); stream = null; }
-    };
-    const cleanup = () => { stopCam(); if (lastBlobUrl) URL.revokeObjectURL(lastBlobUrl); modal.remove(); };
+  async function compressCanvasToKB(srcCanvas, targetKB, maxW) {
+    const ratio = srcCanvas.width > maxW ? maxW / srcCanvas.width : 1;
+    const c = document.createElement('canvas');
+    c.width = Math.max(300, Math.round(srcCanvas.width * ratio));
+    c.height = Math.max(200, Math.round(srcCanvas.height * ratio));
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, c.width, c.height);
+    ctx.drawImage(srcCanvas, 0, 0, c.width, c.height);
 
-    const videoEl = modal.querySelector('#rs-video');
-    const previewEl = modal.querySelector('#rs-preview');
-    const frameEl = modal.querySelector('#rs-frame');
-    const emptyEl = modal.querySelector('#rs-empty');
-    const msgEl = modal.querySelector('#rs-live-msg');
-    const scoreEl = modal.querySelector('#rs-score');
-    const barEl = modal.querySelector('#rs-bar');
-    const capBtn = modal.querySelector('#rs-capture');
-    const retryBtn = modal.querySelector('#rs-retry');
-    const resEl = modal.querySelector('#rs-result');
-    const actsEl = modal.querySelector('#rs-actions');
-    const dlBtn = modal.querySelector('#rs-download');
-    const presetEl = modal.querySelector('#rs-preset');
-    const autoEl = modal.querySelector('#rs-auto');
-    const voiceEl = modal.querySelector('#rs-voice');
+    const targetBytes = Math.max(12, targetKB) * 1024;
+    let q = 0.88, best = null;
+    for (let i = 0; i < 8; i++) {
+      const blob = await new Promise((res) => c.toBlob(res, 'image/jpeg', q));
+      if (!blob) break;
+      best = blob;
+      if (blob.size <= targetBytes) break;
+      q -= 0.09;
+      if (q < 0.25) break;
+    }
+    return best;
+  }
 
-    const handleOutput = async (source, origKB = null) => {
-      const presetKey = presetEl.value;
-      const out = await compressToTargetKB(source, PRESETS[presetKey]);
-      if (!out) { resEl.innerHTML = '<span style="color:#dc2626;">Image read nahi hui — dobara try karein.</span>'; return; }
-      stopCam();
-      lastOut = { ...out, filename: `sevasetu-${presetKey}-${Math.round(out.sizeKB)}kb.jpg`, presetKey };
-      videoEl.style.display = 'none'; frameEl.style.display = 'none'; emptyEl.style.display = 'none';
-      capBtn.style.display = 'none'; retryBtn.style.display = 'inline-flex';
-      if (lastBlobUrl) URL.revokeObjectURL(lastBlobUrl);
-      lastBlobUrl = URL.createObjectURL(out.blob);
-      previewEl.src = lastBlobUrl; previewEl.style.display = 'block';
-      dlBtn.href = lastBlobUrl; dlBtn.download = lastOut.filename;
-      actsEl.style.display = 'flex';
-      msgEl.textContent = 'Ready to send ✓'; msgEl.style.color = '#059669';
-      barEl.style.width = '100%'; barEl.style.background = '#10b981'; scoreEl.textContent = '100%';
-      resEl.innerHTML = `<b style="color:#059669;">✓ Resized:</b> ${origKB ? `${origKB} KB → ` : ''}<b>${out.sizeKB} KB</b> (${out.width}×${out.height}px JPG)`;
-    };
+  function downloadBlob(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = filename;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+  }
 
-    const startCamera = async () => {
-      stableTicks = 0; previewEl.style.display = 'none'; actsEl.style.display = 'none';
-      frameEl.style.display = 'block'; retryBtn.style.display = 'none';
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        emptyEl.style.display = 'block';
-        emptyEl.textContent = 'Direct camera blocked — "Gallery / File" dabao.';
-        return;
-      }
-      try {
-        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
-        videoEl.srcObject = stream; await videoEl.play();
-        videoEl.style.display = 'block'; emptyEl.style.display = 'none'; capBtn.style.display = 'inline-flex';
-        timer = setInterval(() => {
-          const r = analyzeFrame(videoEl);
-          msgEl.textContent = r.msg; msgEl.style.color = r.color;
-          scoreEl.textContent = r.score + '%';
-          barEl.style.width = r.score + '%'; barEl.style.background = r.color;
-          frameEl.style.borderColor = r.ready ? '#10b981' : 'rgba(255,255,255,.8)';
-          speakLive(r.msg, voiceEl.checked);
-          if (r.ready && autoEl.checked) {
-            stableTicks++;
-            if (stableTicks >= 3) handleOutput(videoEl);
-          } else { stableTicks = 0; }
-        }, 450);
-      } catch (_) {
-        emptyEl.style.display = 'block';
-        emptyEl.textContent = 'Camera permission allow karein ya "Gallery / File" dabao.';
-      }
-    };
-
-    const shareOrFallback = async (mode) => {
-      if (!lastOut) return;
-      const formTitle = document.querySelector('h1')?.textContent?.trim() || 'CSC Form';
-      const note = `SevaSetu Document (${lastOut.presetKey.toUpperCase()} · ${lastOut.sizeKB} KB) for: ${formTitle}`;
-      const file = new File([lastOut.blob], lastOut.filename, { type: 'image/jpeg' });
-      // Mobile native share attaches the actual resized JPG directly!
-      if (navigator.canShare && navigator.canShare({ files: [file] })) {
-        try { await navigator.share({ title: formTitle, text: note, files: [file] }); return; }
-        catch (_) {}
-      }
-      // Desktop fallback: trigger download + open WhatsApp or Gmail compose
-      dlBtn.click();
-      const site = window.SEVASETU_SITE || {};
-      if (mode === 'wa') {
-        const num = (site.whatsappNumber || '').replace(/\D/g, '');
-        if (!num) { resEl.innerHTML = '<span style="color:#d97706;">File downloaded! Operator ka WhatsApp number <code>site-config.js</code> me daalein.</span>'; return; }
-        window.open(`https://wa.me/${num}?text=${encodeURIComponent(note + ' (Image downloaded — attach karein)')}`, '_blank', 'noopener');
-      } else {
-        const mail = site.businessEmail || '';
-        window.open(`mailto:${encodeURIComponent(mail)}?subject=${encodeURIComponent('SevaSetu Doc: ' + formTitle)}&body=${encodeURIComponent(note + '\n\n(Downloaded JPG image attach karein)')}`, '_blank');
-      }
-    };
-
-    modal.querySelector('#rs-close').addEventListener('click', cleanup);
-    capBtn.addEventListener('click', () => handleOutput(videoEl));
-    retryBtn.addEventListener('click', startCamera);
-    modal.querySelector('#rs-wa').addEventListener('click', () => shareOrFallback('wa'));
-    modal.querySelector('#rs-mail').addEventListener('click', () => shareOrFallback('mail'));
-    modal.querySelector('#rs-file').addEventListener('change', (e) => {
-      const f = e.target.files?.[0]; if (!f) return;
-      const img = new Image(); const url = URL.createObjectURL(f);
-      img.onload = async () => { await handleOutput(img, (f.size / 1024).toFixed(1)); URL.revokeObjectURL(url); };
+  function loadImgFromFile(file) {
+    return new Promise((res, rej) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => { URL.revokeObjectURL(url); res(img); };
+      img.onerror = (e) => { URL.revokeObjectURL(url); rej(e); };
       img.src = url;
     });
-
-    // Open camera immediately (no scripted step wall first!)
-    startCamera();
   }
 
-  document.addEventListener('DOMContentLoaded', () => {
-    const builtinCam = document.getElementById('start-cam');
-    if (builtinCam) {
-      builtinCam.addEventListener('click', (e) => {
-        e.preventDefault(); e.stopImmediatePropagation();
-        openRealScanner();
-      }, true);
+  function getAdminSpace() {
+    const s = window.SEVASETU_SITE || {};
+    return {
+      email: String(s.email || s.supportEmail || '').trim(),
+      whatsapp: String(s.whatsappNumber || '').replace(/[^0-9]/g, ''),
+      driveUrl: String(s.driveUrl || '').trim(),
+      defaultChannel: String(s.defaultChannel || 'email').toLowerCase(),
+    };
+  }
+
+  function makeFileName(uniqueId, applicantName, docName) {
+    const nm = slug(applicantName || 'User');
+    const dc = slug(docName);
+    return `${uniqueId}_${nm}_${dc}.jpg`;
+  }
+
+  // Only activate on request.html with direct scan workspace
+  function initDirectScanner() {
+    const listEl = document.getElementById('ds-doc-list');
+    if (!listEl) return;
+
+    let uniqueId = getOrCreateUserId();
+    let formTitle = 'CSC Application';
+    let formId = new URLSearchParams(location.search).get('id') || 'custom';
+    let docs = []; // { id, name, spec, doubleSide, blob, url, sizeKB, fileName }
+    let selectedChannel = 'email';
+
+    const uidBadge = document.getElementById('ds-uid-badge');
+    const progressEl = document.getElementById('ds-progress-text');
+    const destBadge = document.getElementById('ds-dest-badge');
+    const dlAllBtn = document.getElementById('ds-download-all');
+    const sendBtn = document.getElementById('ds-send-submit-btn');
+    const statusEl = document.getElementById('ds-submit-status');
+    const nameInput = document.getElementById('ds-applicant-name');
+    const phoneInput = document.getElementById('ds-applicant-phone');
+    const noteInput = document.getElementById('ds-applicant-note');
+
+    // Pre-fill applicant name from signed-in Firebase user if empty
+    try {
+      const u = JSON.parse(localStorage.getItem('csc-user') || 'null');
+      if (u && u.name && nameInput && !nameInput.value) nameInput.value = u.name;
+    } catch (_) {}
+
+    const syncHeaderMeta = () => {
+      uniqueId = getOrCreateUserId();
+      if (uidBadge) uidBadge.textContent = `ID: ${uniqueId}`;
+      const sp = getAdminSpace();
+      if (destBadge) {
+        if (selectedChannel === 'whatsapp') destBadge.textContent = sp.whatsapp ? `→ WA: +${sp.whatsapp}` : '→ Admin WhatsApp (set in Space Mgmt)';
+        else destBadge.textContent = sp.email ? `→ ${sp.email}` : '→ Admin Email (set in Space Mgmt)';
+      }
+      const readyCount = docs.filter((d) => !!d.blob).length;
+      if (progressEl) progressEl.textContent = `${readyCount} / ${docs.length} documents ready`;
+      if (dlAllBtn) dlAllBtn.disabled = readyCount === 0;
+    };
+
+    const refreshAllFilenames = () => {
+      const appName = nameInput?.value.trim() || 'User';
+      docs.forEach((d) => {
+        if (d.blob) d.fileName = makeFileName(uniqueId, appName, d.name);
+      });
+    };
+
+    nameInput?.addEventListener('input', () => { refreshAllFilenames(); renderList(); });
+
+    document.querySelectorAll('#ds-channel-pills .chip').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#ds-channel-pills .chip').forEach((x) => x.classList.remove('on'));
+        btn.classList.add('on');
+        selectedChannel = btn.dataset.ch || 'email';
+        syncHeaderMeta();
+      });
+    });
+
+    function openCameraForDoc(docItem) {
+      let stream = null, timer = null, voiceOn = true, autoOn = false, goodTicks = 0, lastVoice = 0;
+      const isDouble = !!docItem.doubleSide;
+      let side = 1; // 1 = front, 2 = back
+      let frontCanvas = null;
+
+      document.getElementById('ds-cam-modal')?.remove();
+      const modal = document.createElement('div');
+      modal.id = 'ds-cam-modal';
+      modal.style.cssText = 'position:fixed;inset:0;z-index:1600;background:#020617;color:#fff;display:flex;flex-direction:column;';
+      modal.innerHTML = `
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 14px;background:rgba(15,23,42,.92);gap:8px;">
+          <div>
+            <div style="font-weight:800;font-size:15px;">${esc(docItem.name)}</div>
+            <div id="ds-cam-side" style="font-size:12px;color:#38bdf8;font-weight:700;">${isDouble ? 'STEP 1/2: Front side frame me rakhein' : 'Document frame me rakhein'}</div>
+          </div>
+          <div style="display:flex;gap:6px;align-items:center;">
+            <button type="button" id="ds-cam-voice" class="btn btn-glass btn-xs" style="color:#fff;">🔊 Hindi</button>
+            <button type="button" id="ds-cam-auto" class="btn btn-glass btn-xs" style="color:#fff;">Auto: OFF</button>
+            <button type="button" id="ds-cam-close" style="border:none;background:rgba(255,255,255,.14);color:#fff;border-radius:50%;width:34px;height:34px;font-size:20px;cursor:pointer;">×</button>
+          </div>
+        </div>
+        <div style="position:relative;flex:1;overflow:hidden;background:#000;display:grid;place-items:center;">
+          <video id="ds-cam-video" playsinline autoplay muted style="width:100%;height:100%;object-fit:cover;"></video>
+          <div id="ds-cam-guide" style="position:absolute;width:86%;max-width:520px;aspect-ratio:${docItem.spec.ratio};max-height:78%;border:3px solid #38bdf8;border-radius:16px;box-shadow:0 0 0 9999px rgba(0,0,0,.45);pointer-events:none;transition:border-color .2s;"></div>
+          <div id="ds-cam-tip" style="position:absolute;bottom:14px;left:50%;transform:translateX(-50%);background:rgba(15,23,42,.88);padding:8px 14px;border-radius:999px;font-size:13px;font-weight:700;white-space:nowrap;max-width:92%;overflow:hidden;text-overflow:ellipsis;">Camera starting…</div>
+        </div>
+        <div style="padding:14px;background:rgba(15,23,42,.95);display:flex;gap:10px;justify-content:center;align-items:center;">
+          <button type="button" id="ds-cam-capture" class="btn btn-primary" style="flex:1;max-width:340px;padding:13px;font-size:15px;font-weight:800;">
+            ${isDouble ? 'Capture Front Side' : 'Capture & Auto-Crop'}
+          </button>
+        </div>`;
+      document.body.appendChild(modal);
+
+      const video = modal.querySelector('#ds-cam-video');
+      const tip = modal.querySelector('#ds-cam-tip');
+      const guide = modal.querySelector('#ds-cam-guide');
+      const sideLabel = modal.querySelector('#ds-cam-side');
+      const capBtn = modal.querySelector('#ds-cam-capture');
+      const voiceBtn = modal.querySelector('#ds-cam-voice');
+      const autoBtn = modal.querySelector('#ds-cam-auto');
+
+      const cleanup = () => {
+        if (timer) clearInterval(timer);
+        if (stream) stream.getTracks().forEach((t) => t.stop());
+        try { speechSynthesis?.cancel(); } catch (_) {}
+        modal.remove();
+      };
+
+      modal.querySelector('#ds-cam-close').addEventListener('click', cleanup);
+      voiceBtn.addEventListener('click', () => { voiceOn = !voiceOn; voiceBtn.textContent = voiceOn ? '🔊 Hindi' : '🔇 Muted'; });
+      autoBtn.addEventListener('click', () => { autoOn = !autoOn; autoBtn.textContent = autoOn ? 'Auto: ON' : 'Auto: OFF'; goodTicks = 0; });
+
+      const finishWithCanvas = async (finalCanvas) => {
+        tip.textContent = 'Auto-cropping & resizing…';
+        capBtn.disabled = true;
+        const blob = await compressCanvasToKB(finalCanvas, docItem.spec.targetKB, docItem.spec.maxW);
+        cleanup();
+        if (!blob) return;
+        if (docItem.url) URL.revokeObjectURL(docItem.url);
+        docItem.blob = blob;
+        docItem.url = URL.createObjectURL(blob);
+        docItem.sizeKB = Math.max(1, Math.round(blob.size / 1024));
+        docItem.fileName = makeFileName(uniqueId, nameInput?.value.trim() || 'User', docItem.name);
+        renderList();
+      };
+
+      const doCapture = async () => {
+        if (!video.videoWidth) return;
+        const cropped = cropFromVideo(video, docItem.spec.ratio);
+        if (isDouble && side === 1) {
+          frontCanvas = cropped;
+          side = 2;
+          goodTicks = 0;
+          sideLabel.textContent = 'STEP 2/2: Ab BACK side frame me rakhein';
+          capBtn.textContent = 'Capture Back & Merge 1 Page';
+          tip.style.background = '#059669';
+          tip.textContent = '✓ Front saved! Ab card palat kar BACK dikhayein';
+          speakHi('Front save ho gaya. Ab card palat kar back side dikhayein.', voiceOn);
+          return;
+        }
+        if (isDouble && side === 2 && frontCanvas) {
+          const merged = mergeTwoSides(frontCanvas, cropped);
+          await finishWithCanvas(merged);
+          return;
+        }
+        await finishWithCanvas(cropped);
+      };
+
+      capBtn.addEventListener('click', doCapture);
+
+      (async () => {
+        try {
+          if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            tip.textContent = 'Camera supported nahi hai — Gallery button use karein.';
+            return;
+          }
+          stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+          video.srcObject = stream;
+          speakHi(isDouble ? `${docItem.name} ka front side frame me rakhein` : `${docItem.name} ko frame me rakhein`, voiceOn);
+          timer = setInterval(() => {
+            if (!video.videoWidth) return;
+            const res = analyzeFrame(video);
+            tip.textContent = `${res.msg} (${res.score}%)`;
+            tip.style.background = res.color;
+            guide.style.borderColor = res.color;
+            if (Date.now() - lastVoice > 5500 && res.score < 70) { speakHi(res.voice, voiceOn); lastVoice = Date.now(); }
+            if (autoOn && res.score >= 75) {
+              goodTicks++;
+              if (goodTicks >= 3) { goodTicks = 0; doCapture(); }
+            } else { goodTicks = 0; }
+          }, 420);
+        } catch (err) {
+          tip.textContent = 'Camera permission denied — Gallery button use karein.';
+        }
+      })();
     }
-    let bar = document.querySelector('.fb-fab-bar');
-    if (!bar) { bar = document.createElement('div'); bar.className = 'fb-fab-bar'; document.body.appendChild(bar); }
-    const fab = document.createElement('button');
-    fab.type = 'button'; fab.textContent = '📷 Live Scanner';
-    fab.style.cssText = 'background:linear-gradient(135deg,#0d9488,#10b981);color:#fff;';
-    fab.addEventListener('click', openRealScanner);
-    bar.prepend(fab);
-  });
+
+    async function handleGalleryUpload(docItem, fileList) {
+      if (!fileList || !fileList.length) return;
+      try {
+        let finalCanvas;
+        if (fileList.length >= 2) {
+          const [i1, i2] = await Promise.all([loadImgFromFile(fileList[0]), loadImgFromFile(fileList[1])]);
+          finalCanvas = mergeTwoSides(cropFromImage(i1, docItem.spec.ratio), cropFromImage(i2, docItem.spec.ratio));
+        } else {
+          const img = await loadImgFromFile(fileList[0]);
+          finalCanvas = cropFromImage(img, docItem.spec.ratio);
+        }
+        const blob = await compressCanvasToKB(finalCanvas, docItem.spec.targetKB, docItem.spec.maxW);
+        if (!blob) return;
+        if (docItem.url) URL.revokeObjectURL(docItem.url);
+        docItem.blob = blob;
+        docItem.url = URL.createObjectURL(blob);
+        docItem.sizeKB = Math.max(1, Math.round(blob.size / 1024));
+        docItem.fileName = makeFileName(uniqueId, nameInput?.value.trim() || 'User', docItem.name);
+        renderList();
+      } catch (err) {
+        console.warn('Upload failed:', err);
+      }
+    }
+
+    function renderList() {
+      syncHeaderMeta();
+      if (!docs.length) {
+        listEl.innerHTML = `<div class="tiny muted" style="padding:14px;text-align:center">Is form ke liye documents list load ho rahi hai…</div>`;
+        return;
+      }
+      listEl.innerHTML = docs.map((d, i) => `
+        <div class="ds-doc-row ${d.blob ? 'ready' : ''}" data-idx="${i}">
+          <div style="display:flex;align-items:center;gap:12px;min-width:190px;flex:1;">
+            ${d.url ? `<img src="${d.url}" alt="${esc(d.name)}" class="ds-thumb" />` : `<div class="ds-thumb" style="display:grid;place-items:center;background:rgba(99,102,241,.1);font-size:22px;">📄</div>`}
+            <div>
+              <div style="font-weight:800;font-size:14.5px;">${esc(d.name)} ${d.blob ? '<span class="badge badge-ok" style="margin-left:4px;">Ready</span>' : ''}</div>
+              <div class="tiny muted">${d.doubleSide ? '2-Side (Front + Back → 1 Page)' : '1-Side'} · Target ≤${d.spec.targetKB} KB JPG</div>
+              ${d.blob ? `<div class="tiny mono" style="color:#059669;margin-top:3px;word-break:break-all;">${esc(d.fileName)} · <b>${d.sizeKB} KB</b></div>` : ''}
+            </div>
+          </div>
+          <div class="ds-doc-actions">
+            <button type="button" class="btn btn-glass btn-xs" data-act="toggle-side" data-idx="${i}">${d.doubleSide ? '2-Side' : '1-Side'}</button>
+            <button type="button" class="btn btn-primary btn-xs" data-act="scan" data-idx="${i}">${d.blob ? 'Retake' : 'Scan'}</button>
+            <label class="btn btn-glass btn-xs" style="cursor:pointer;">Gallery<input type="file" accept="image/*" ${d.doubleSide ? 'multiple' : ''} data-act="file" data-idx="${i}" style="display:none;" /></label>
+            ${d.blob ? `<button type="button" class="btn btn-teal btn-xs" data-act="dl" data-idx="${i}">Save</button>` : ''}
+          </div>
+        </div>`).join('');
+
+      listEl.querySelectorAll('[data-act="toggle-side"]').forEach((b) => b.addEventListener('click', () => {
+        const d = docs[Number(b.dataset.idx)]; if (!d) return;
+        d.doubleSide = !d.doubleSide;
+        renderList();
+      }));
+      listEl.querySelectorAll('[data-act="scan"]').forEach((b) => b.addEventListener('click', () => {
+        const d = docs[Number(b.dataset.idx)]; if (d) openCameraForDoc(d);
+      }));
+      listEl.querySelectorAll('[data-act="file"]').forEach((inp) => inp.addEventListener('change', () => {
+        const d = docs[Number(inp.dataset.idx)]; if (d) handleGalleryUpload(d, inp.files);
+      }));
+      listEl.querySelectorAll('[data-act="dl"]').forEach((b) => b.addEventListener('click', () => {
+        const d = docs[Number(b.dataset.idx)]; if (d?.blob) downloadBlob(d.blob, d.fileName);
+      }));
+    }
+
+    dlAllBtn?.addEventListener('click', () => {
+      const ready = docs.filter((d) => !!d.blob);
+      ready.forEach((d, idx) => setTimeout(() => downloadBlob(d.blob, d.fileName), idx * 280));
+    });
+
+    sendBtn?.addEventListener('click', async () => {
+      const appName = nameInput?.value.trim() || '';
+      const appPhone = phoneInput?.value.trim() || '';
+      const appNote = noteInput?.value.trim() || '';
+      if (!appName || appPhone.length < 10) {
+        if (statusEl) { statusEl.style.color = '#dc2626'; statusEl.textContent = 'Pehle Applicant Name aur 10-digit Phone Number daalein.'; }
+        return;
+      }
+      refreshAllFilenames();
+      const ready = docs.filter((d) => !!d.blob);
+      const docFiles = ready.map((d) => ({ docName: d.name, fileName: d.fileName, sizeKB: d.sizeKB, format: 'JPG', doubleSide: !!d.doubleSide }));
+      sendBtn.disabled = true;
+      if (statusEl) { statusEl.style.color = '#475569'; statusEl.textContent = 'Submitting request to Admin…'; }
+
+      try {
+        // 1. Save request + Unique ID + standardized filenames in Firestore if live
+        if (window.SevaFirebase && window.SevaFirebase.ready) {
+          if (!window.SevaFirebase.auth.currentUser) await window.SevaFirebase.signInWithGoogle();
+          await window.SevaFirebase.submitRequest({
+            serviceId: formId,
+            serviceName: formTitle,
+            applicantName: appName,
+            applicantPhone: appPhone,
+            notes: appNote,
+            userUniqueId: uniqueId,
+            docFiles,
+            sendChannel: selectedChannel,
+          });
+        }
+
+        // 2. Build summary text with Unique ID & exact filenames
+        const sp = getAdminSpace();
+        const summaryText = [
+          `SevaSetu Application Request`,
+          `Unique ID: ${uniqueId}`,
+          `Form: ${formTitle}`,
+          `Applicant: ${appName}`,
+          `Phone: ${appPhone}`,
+          appNote ? `Note: ${appNote}` : '',
+          ``,
+          `Documents (${docFiles.length}):`,
+          ...docFiles.map((f, i) => `${i + 1}. ${f.fileName} (${f.sizeKB} KB)`),
+        ].filter(Boolean).join('\n');
+
+        // 3. Try native Web Share API with ALL scanned JPEG files attached together (works great on Android/iOS!)
+        let sharedNatively = false;
+        if (ready.length && navigator.canShare) {
+          const files = ready.map((d) => new File([d.blob], d.fileName, { type: 'image/jpeg' }));
+          if (navigator.canShare({ files })) {
+            try {
+              await navigator.share({ title: `${uniqueId} - ${formTitle}`, text: summaryText, files });
+              sharedNatively = true;
+            } catch (_) {}
+          }
+        }
+
+        // 4. Desktop / Fallback: download all files + open Admin Email or WhatsApp compose pre-filled
+        if (!sharedNatively) {
+          ready.forEach((d, idx) => setTimeout(() => downloadBlob(d.blob, d.fileName), idx * 260));
+          if (selectedChannel === 'whatsapp') {
+            if (sp.whatsapp) window.open(`https://wa.me/${sp.whatsapp}?text=${encodeURIComponent(summaryText + '\n\n(Downloaded JPG files attach karein)')}`, '_blank', 'noopener');
+          } else {
+            const to = sp.email || '';
+            window.open(`mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(`[${uniqueId}] ${formTitle} - ${appName}`)}&body=${encodeURIComponent(summaryText + '\n\n(Downloaded JPG files attach karein)')}`, '_blank');
+          }
+        }
+
+        if (statusEl) {
+          statusEl.style.color = '#059669';
+          statusEl.innerHTML = `✓ Request submitted! <b>ID: ${esc(uniqueId)}</b> · Opening dashboard…`;
+        }
+        setTimeout(() => { location.href = 'dashboard.html'; }, 1400);
+      } catch (err) {
+        if (statusEl) { statusEl.style.color = '#dc2626'; statusEl.textContent = err?.message || 'Submit failed'; }
+        sendBtn.disabled = false;
+      }
+    });
+
+    function readFallbackDocsFromChecklist() {
+      const items = [...document.querySelectorAll('#checklist li')];
+      if (!items.length) return [];
+      return items.map((li) => {
+        const b = li.querySelector('b')?.textContent?.trim();
+        const raw = b || li.textContent.replace(/Required|Pending|Done|Scan/gi, '').replace(/📄/g, '').trim();
+        return raw || 'Document';
+      }).filter(Boolean);
+    }
+
+    function setDocs(docNames, meta = {}) {
+      if (meta.title) formTitle = meta.title;
+      if (meta.id) formId = meta.id;
+      const clean = (Array.isArray(docNames) ? docNames : []).map((n) => String(n).trim()).filter(Boolean);
+      const finalNames = clean.length ? clean : ['Aadhaar Card', 'Passport Photo'];
+      docs = finalNames.map((name, i) => {
+        const spec = inferSpec(name);
+        return { id: `doc-${i}`, name, spec, doubleSide: spec.doubleSide, blob: null, url: '', sizeKB: 0, fileName: '' };
+      });
+      renderList();
+    }
+
+    // Public API for firebase-bridge.js
+    window.SevaDirectScanner = { setDocs, syncHeaderMeta, getUniqueId: () => uniqueId };
+
+    // Initial boot: wait briefly for app.js to populate #checklist, then sync if live form hasn't already called setDocs
+    setTimeout(() => {
+      if (!docs.length) {
+        const h1 = document.querySelector('#req-header h1')?.textContent?.trim();
+        setDocs(readFallbackDocsFromChecklist(), { title: h1 || formTitle, id: formId });
+      }
+    }, 350);
+    setTimeout(() => syncHeaderMeta(), 900);
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initDirectScanner);
+  else initDirectScanner();
 })();
