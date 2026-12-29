@@ -155,12 +155,37 @@
               <label class="tiny" for="sm-script-url">Google Apps Script Upload URL (auto Drive upload, ends with /exec)</label>
               <input id="sm-script-url" type="url" class="field" style="width:100%" placeholder="https://script.google.com/macros/s/.../exec" />
             </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+              <div>
+                <label class="tiny" for="sm-upi-id">Admin UPI ID (0% fee QR / pay)</label>
+                <input id="sm-upi-id" type="text" class="field" style="width:100%" placeholder="yourname@okaxis" />
+              </div>
+              <div>
+                <label class="tiny" for="sm-payee">UPI Payee Name</label>
+                <input id="sm-payee" type="text" class="field" style="width:100%" placeholder="SevaSetu CSC" />
+              </div>
+            </div>
             <div>
               <label class="tiny" for="sm-upi">Payment / UPI Note</label>
               <input id="sm-upi" type="text" class="field" style="width:100%" placeholder="Pay via UPI after draft approval" />
             </div>
             <button type="button" class="btn btn-primary btn-block" id="sm-save-btn">Save Space Settings Live</button>
             <div class="tiny" id="sm-status"></div>
+          </div>
+        </section>
+
+
+        <!-- ===== Live Chats Monitor (User ↔ Operator) ===== -->
+        <section class="glass card reveal in" id="admin-chat-panel">
+          <div class="row between mb12" style="flex-wrap:wrap;gap:10px">
+            <div>
+              <h2 style="font-size:17px;font-weight:800">💬 Live Chats Monitor</h2>
+              <p class="tiny">Last message &amp; unread updates — tap any row to open full chat</p>
+            </div>
+            <span class="badge badge-info" id="admin-chat-count">0 active</span>
+          </div>
+          <div class="grid" style="gap:8px" id="admin-chat-inbox">
+            <div class="tiny muted" style="padding:8px;">Loading chats…</div>
           </div>
         </section>
 
