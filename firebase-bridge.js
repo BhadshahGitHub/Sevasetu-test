@@ -1536,6 +1536,149 @@ async function bootFirebase() {
             }));
           };
           renderAdminChats();
+
+          /* === WINDOWS-STYLE DRAG, CORNER RESIZE (^) & DOUBLE-CLICK SNAP === */
+          const initAdminCustomizer = () => {
+            const main = document.getElementById('admin-root');
+            if (!main || document.getElementById('adm-custom-board')) return;
+            const STORE_KEY = 'sevasetu-admin-win-v1';
+            const rawCards = [...main.querySelectorAll('section.glass.card')];
+            if (rawCards.length < 2) return;
+
+            const hero = rawCards[0];
+            const panels = rawCards.slice(1);
+            const board = document.createElement('div');
+            board.id = 'adm-custom-board';
+            board.style.cssText = 'display:grid;grid-template-columns:repeat(12,minmax(0,1fr));grid-auto-flow:dense;gap:16px;align-items:start;margin-top:16px;';
+            hero.insertAdjacentElement('afterend', board);
+
+            const loadCfg = () => { try { return JSON.parse(localStorage.getItem(STORE_KEY) || '{}') || {}; } catch (_) { return {}; } };
+            const saveCfg = (c) => { try { localStorage.setItem(STORE_KEY, JSON.stringify(c)); } catch (_) {} };
+            const cfg = loadCfg();
+            cfg.order = Array.isArray(cfg.order) ? cfg.order : [];
+            cfg.spans = cfg.spans || {};
+            cfg.heights = cfg.heights || {};
+
+            const panelMap = new Map();
+            panels.forEach((el, idx) => {
+              const pid = el.id || ('adm-panel-' + idx);
+              el.dataset.admPid = pid;
+              el.style.position = 'relative';
+              el.style.minWidth = '0';
+              panelMap.set(pid, el);
+              board.appendChild(el);
+            });
+            main.querySelectorAll('.grid.cols-2').forEach((g) => { if (!g.querySelector('section')) g.style.display = 'none'; });
+
+            const defaultSpan = (pid) => (pid === 'kpis' || pid === 'service-price-panel' || pid === 'admin-chat-panel' || pid === 'space-mgmt-panel') ? 12 : 6;
+            const orderedIds = [...cfg.order.filter((id) => panelMap.has(id)), ...[...panelMap.keys()].filter((id) => !cfg.order.includes(id))];
+            orderedIds.forEach((pid) => board.appendChild(panelMap.get(pid)));
+
+            const applySizes = () => {
+              const mobile = window.innerWidth <= 760;
+              panelMap.forEach((el, pid) => {
+                const sp = Number(cfg.spans[pid] || defaultSpan(pid));
+                el.style.gridColumn = mobile ? 'span 12' : `span ${sp}`;
+                if (cfg.heights[pid]) {
+                  el.style.height = cfg.heights[pid] + 'px';
+                  el.style.overflow = 'auto';
+                } else {
+                  el.style.height = '';
+                  el.style.overflow = '';
+                }
+              });
+            };
+
+            let dragId = null;
+            panelMap.forEach((el, pid) => {
+              // Subtle top-right drag grip (also double-click to snap Half <-> Full!)
+              el.setAttribute('draggable', 'true');
+              el.addEventListener('dragstart', (e) => {
+                if (e.target.closest('input,textarea,select,button,a')) { e.preventDefault(); return; }
+                dragId = pid;
+                el.style.opacity = '0.55';
+                e.dataTransfer.effectAllowed = 'move';
+              });
+              el.addEventListener('dragend', () => {
+                el.style.opacity = '1';
+                dragId = null;
+              });
+              el.addEventListener('dragover', (e) => {
+                if (!dragId || dragId === pid) return;
+                e.preventDefault();
+                el.style.outline = '2px dashed rgba(99,102,241,.6)';
+              });
+              el.addEventListener('dragleave', () => { el.style.outline = ''; });
+              el.addEventListener('drop', (e) => {
+                e.preventDefault();
+                el.style.outline = '';
+                if (!dragId || dragId === pid) return;
+                const dragEl = panelMap.get(dragId);
+                if (!dragEl) return;
+                const ids = [...board.children].map((c) => c.dataset.admPid).filter(Boolean);
+                const from = ids.indexOf(dragId);
+                const to = ids.indexOf(pid);
+                if (from < 0 || to < 0) return;
+                if (from < to) el.insertAdjacentElement('afterend', dragEl);
+                else el.insertAdjacentElement('beforebegin', dragEl);
+                cfg.order = [...board.children].map((c) => c.dataset.admPid).filter(Boolean);
+                saveCfg(cfg);
+              });
+
+              // Corner ^ resize handle (drag to resize length/height, double-click to snap Half <-> Full!)
+              const corner = document.createElement('div');
+              corner.title = 'Drag to resize height · Double-click to toggle Half/Full width';
+              corner.textContent = '⌃';
+              corner.style.cssText = 'position:absolute;right:8px;bottom:6px;width:22px;height:22px;display:grid;place-items:center;border-radius:6px;font-size:14px;font-weight:900;color:rgba(99,102,241,.85);cursor:nwse-resize;user-select:none;transform:rotate(135deg);opacity:.65;';
+              corner.addEventListener('mouseenter', () => { corner.style.opacity = '1'; });
+              corner.addEventListener('mouseleave', () => { corner.style.opacity = '.65'; });
+
+              // Double-click corner OR card header = Windows-style Half <-> Full width toggle!
+              const toggleWidth = () => {
+                const cur = Number(cfg.spans[pid] || defaultSpan(pid));
+                cfg.spans[pid] = cur >= 12 ? 6 : 12;
+                cfg.heights[pid] = 0;
+                saveCfg(cfg); applySizes();
+              };
+              corner.addEventListener('dblclick', (e) => { e.stopPropagation(); toggleWidth(); });
+              const heading = el.querySelector('h2');
+              if (heading) {
+                heading.style.cursor = 'pointer';
+                heading.title = 'Double-click to expand/shrink width';
+                heading.addEventListener('dblclick', toggleWidth);
+              }
+
+              // Smooth vertical height drag via corner handle
+              corner.addEventListener('pointerdown', (e) => {
+                e.stopPropagation();
+                e.preventDefault();
+                el.setAttribute('draggable', 'false');
+                const startY = e.clientY;
+                const startH = el.getBoundingClientRect().height;
+                const onMove = (ev) => {
+                  const nextH = Math.max(140, Math.round(startH + (ev.clientY - startY)));
+                  cfg.heights[pid] = nextH;
+                  el.style.height = nextH + 'px';
+                  el.style.overflow = 'auto';
+                };
+                const onUp = () => {
+                  document.removeEventListener('pointermove', onMove);
+                  document.removeEventListener('pointerup', onUp);
+                  el.setAttribute('draggable', 'true');
+                  saveCfg(cfg);
+                };
+                document.addEventListener('pointermove', onMove);
+                document.addEventListener('pointerup', onUp);
+              });
+
+              el.appendChild(corner);
+            });
+
+            window.addEventListener('resize', applySizes);
+            applySizes();
+          };
+          initAdminCustomizer();
+
           renderInbox();
           refreshKpis(formStats, reqCount);
           refreshAudit();
