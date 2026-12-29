@@ -1,9 +1,9 @@
 /* SevaSetu service worker — offline-first shell with network-first JS/CSS */
-const CACHE = 'sevasetu-v11';
+const CACHE = 'sevasetu-v13';
 const SHELL = [
   './', './index.html', './request.html', './dashboard.html',
   './operator.html', './admin.html', './staff-login.html',
-  './style.css', './app.js', './scanner-real.js',
+  './style.css', './app.js', './scanner-real.js', './vault-crypto.js',
   './site-config.js', './firebase-config.js', './firebase-bridge.js',
   './favicon.svg', './manifest.webmanifest',
 ];
