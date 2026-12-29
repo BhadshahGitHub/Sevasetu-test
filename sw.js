@@ -1,5 +1,5 @@
 /* SevaSetu service worker — offline-first shell with network-first JS/CSS */
-const CACHE = 'sevasetu-v13';
+const CACHE = 'sevasetu-v15';
 const SHELL = [
   './', './index.html', './request.html', './dashboard.html',
   './operator.html', './admin.html', './staff-login.html',
