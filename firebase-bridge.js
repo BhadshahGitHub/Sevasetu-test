@@ -514,7 +514,7 @@ async function bootFirebase() {
                   ${r.encrypted && r.docPassword ? `<div class="tiny mt6" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;"><span class="badge badge-ok mono">🔑 ${escHtml(r.docPassword)}</span><button type="button" class="btn btn-glass btn-xs" data-copy-pw="${escHtml(r.docPassword)}">Copy Pass</button></div>` : ''}
                   <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">
                     ${r.driveFolderUrl ? `<a class="btn btn-primary btn-xs" href="${escHtml(r.driveFolderUrl)}" target="_blank" rel="noopener">Open User Folder</a>` : ((window.SEVASETU_SITE && window.SEVASETU_SITE.driveUrl) ? `<a class="btn btn-glass btn-xs" href="${escHtml(window.SEVASETU_SITE.driveUrl)}" target="_blank" rel="noopener">Open Space Drive</a>` : '')}
-                    ${r.encrypted && r.docPassword ? `<button type="button" class="btn btn-teal btn-xs" data-unlock-pw="${escHtml(r.docPassword)}" data-unlock-uid="${escHtml(r.userUniqueId || r.id)}">🔓 Unlock .enc</button>` : ''}
+                    ${r.encrypted && r.docPassword ? `<button type="button" class="btn btn-teal btn-xs" data-unlock-pw="${escHtml(r.docPassword)}" data-unlock-uid="${escHtml(r.userUniqueId || r.id)}" data-unlock-fid="${escHtml(r.driveFolderId || '')}" data-unlock-furl="${escHtml(r.driveFolderUrl || '')}">🔓 View &amp; Save Docs</button>` : ''}
                   </div>
                 </div>
                 <div style="display:flex;gap:6px;">
@@ -529,40 +529,123 @@ async function bootFirebase() {
             navigator.clipboard?.writeText(b.dataset.copyPw);
             showToast('Password copied!', 'ok');
           }));
-          sec.querySelectorAll('[data-unlock-pw]').forEach((b) => b.addEventListener('click', () => {
-            const m = makeModal('fb-unlock-modal', `🔓 Unlock Vault Docs (${escHtml(b.dataset.unlockUid)})`, `
-              <p class="tiny muted" style="margin:0 0 8px;">Drive se download ki hui <b>.enc</b> file(s) select karein — password auto-filled hai.</p>
-              <label class="tiny">Vault Password</label>
-              <input id="ul-pw" class="field mono" style="width:100%;margin-bottom:8px;" value="${escHtml(b.dataset.unlockPw)}" />
-              <input id="ul-files" type="file" multiple accept=".enc,application/octet-stream" class="field" style="width:100%;margin-bottom:10px;" />
-              <button id="ul-go" type="button" class="btn btn-primary btn-block">Decrypt &amp; View in Memory</button>
-              <div id="ul-out" class="grid" style="gap:10px;margin-top:12px;"></div>`);
+          sec.querySelectorAll('[data-unlock-pw]').forEach((b) => b.addEventListener('click', async () => {
+            const pwDefault = b.dataset.unlockPw || '';
+            const uidLabel = b.dataset.unlockUid || '';
+            const folderId = b.dataset.unlockFid || '';
+            const folderUrl = b.dataset.unlockFurl || '';
+            const scriptUrl = (window.SEVASETU_SITE && window.SEVASETU_SITE.scriptUrl) || '';
+
+            const m = makeModal('fb-unlock-modal', `🔓 Documents (${escHtml(uidLabel)})`, `
+              <div id="ul-status" class="tiny muted" style="margin-bottom:10px;">Loading &amp; decrypting directly from Drive…</div>
+              <div id="ul-out" class="grid" style="gap:10px;"></div>
+              <details style="margin-top:12px;border-top:1px solid rgba(15,23,42,.1);padding-top:10px;">
+                <summary class="tiny" style="cursor:pointer;font-weight:700;">Manual fallback (.enc file select karein)</summary>
+                <div style="margin-top:8px;">
+                  <input id="ul-pw" class="field mono" style="width:100%;margin-bottom:8px;" value="${escHtml(pwDefault)}" placeholder="Vault Password" />
+                  <input id="ul-files" type="file" multiple accept=".enc,application/octet-stream" class="field" style="width:100%;margin-bottom:8px;" />
+                  <button id="ul-go" type="button" class="btn btn-glass btn-xs btn-block">Decrypt Selected Files</button>
+                </div>
+              </details>`);
+
+            const stEl = m.querySelector('#ul-status');
+            const out = m.querySelector('#ul-out');
+
+            const triggerDownload = (blob, name) => {
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement('a');
+              a.href = url;
+              a.download = name;
+              document.body.appendChild(a);
+              a.click();
+              a.remove();
+              setTimeout(() => URL.revokeObjectURL(url), 5000);
+            };
+
+            const renderDecryptedItem = (decBlob, cleanName) => {
+              const imgUrl = URL.createObjectURL(decBlob);
+              const card = document.createElement('div');
+              card.className = 'glass';
+              card.style.cssText = 'padding:10px;border-radius:14px;';
+              const sizeKB = Math.max(1, Math.round(decBlob.size / 1024));
+              card.innerHTML = `
+                <img src="${imgUrl}" alt="${escHtml(cleanName)}" style="width:100%;max-height:320px;object-fit:contain;border-radius:10px;background:#fff;" />
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap;">
+                  <span class="tiny mono" style="word-break:break-all;">${escHtml(cleanName)} · <b>${sizeKB} KB</b></span>
+                  <button type="button" class="btn btn-teal btn-xs dl-jpg-btn">⬇ Save JPG</button>
+                </div>`;
+              card.querySelector('.dl-jpg-btn').addEventListener('click', () => triggerDownload(decBlob, cleanName));
+              out.appendChild(card);
+            };
+
+            const b64ToArrayBuffer = (b64) => {
+              const bin = atob(b64);
+              const bytes = new Uint8Array(bin.length);
+              for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+              return bytes.buffer;
+            };
+
+            const cleanJpgName = (rawName) => {
+              let n = String(rawName || 'document.jpg').replace(/\.enc$/i, '');
+              if (!/\.(jpe?g|png|pdf)$/i.test(n)) n += '.jpg';
+              return n;
+            };
+
+            // 1-TAP AUTO FETCH & DECRYPT FROM GOOGLE APPS SCRIPT
+            if (scriptUrl && (folderId || folderUrl) && window.SevaVaultCrypto) {
+              try {
+                const resp = await fetch(scriptUrl, {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                  body: JSON.stringify({ action: 'fetchFolder', folderId, folderUrl }),
+                });
+                const data = await resp.json();
+                if (!data || !data.ok || !Array.isArray(data.files) || !data.files.length) {
+                  throw new Error(data?.error || 'Folder me koi file nahi mili.');
+                }
+                let okCount = 0;
+                for (const f of data.files) {
+                  try {
+                    const buf = b64ToArrayBuffer(f.dataBase64);
+                    const decBlob = await window.SevaVaultCrypto.decryptArrayBuffer(buf, pwDefault, 'image/jpeg');
+                    renderDecryptedItem(decBlob, cleanJpgName(f.name));
+                    okCount++;
+                  } catch (dErr) {
+                    const errDiv = document.createElement('div');
+                    errDiv.className = 'tiny'; errDiv.style.color = '#dc2626';
+                    errDiv.textContent = `❌ ${f.name}: ${dErr.message}`;
+                    out.appendChild(errDiv);
+                  }
+                }
+                stEl.style.color = '#059669';
+                stEl.textContent = `✓ ${okCount} document(s) unlocked! Neeche "Save JPG" se seedha normal JPG download karein.`;
+              } catch (err) {
+                stEl.style.color = '#d97706';
+                stEl.textContent = `Auto-fetch note: ${err.message} (Apps Script update karke New Version deploy karein ya neeche Manual fallback use karein).`;
+              }
+            } else {
+              stEl.style.color = '#d97706';
+              stEl.textContent = 'Apps Script URL ya Folder ID missing hai — neeche Manual fallback use karein.';
+            }
+
+            // Manual fallback handler
             m.querySelector('#ul-go').addEventListener('click', async () => {
               const files = [...(m.querySelector('#ul-files').files || [])];
               const pw = m.querySelector('#ul-pw').value.trim();
-              const out = m.querySelector('#ul-out');
               if (!files.length || !pw) return showToast('File aur password dono chahiye', 'err');
-              if (!window.SevaVaultCrypto) return showToast('vault-crypto.js load nahi hui', 'err');
-              out.innerHTML = '<div class="tiny muted">Decrypting…</div>';
-              let html = '';
+              out.innerHTML = '';
               for (const f of files) {
                 try {
                   const buf = await f.arrayBuffer();
                   const decBlob = await window.SevaVaultCrypto.decryptArrayBuffer(buf, pw, 'image/jpeg');
-                  const url = URL.createObjectURL(decBlob);
-                  const cleanName = f.name.replace(/\.enc$/i, '') || 'document.jpg';
-                  html += `<div class="glass" style="padding:10px;border-radius:14px;">
-                    <img src="${url}" alt="${escHtml(cleanName)}" style="width:100%;max-height:320px;object-fit:contain;border-radius:10px;background:#fff;" />
-                    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px;">
-                      <span class="tiny mono" style="word-break:break-all;">${escHtml(cleanName)}</span>
-                      <a class="btn btn-teal btn-xs" href="${url}" download="${escHtml(cleanName)}">Save JPG</a>
-                    </div>
-                  </div>`;
+                  renderDecryptedItem(decBlob, cleanJpgName(f.name));
                 } catch (err) {
-                  html += `<div class="tiny" style="color:#dc2626;">❌ ${escHtml(f.name)}: ${escHtml(err.message)}</div>`;
+                  const errDiv = document.createElement('div');
+                  errDiv.className = 'tiny'; errDiv.style.color = '#dc2626';
+                  errDiv.textContent = `❌ ${f.name}: ${err.message}`;
+                  out.appendChild(errDiv);
                 }
               }
-              out.innerHTML = html;
             });
           }));
           sec.querySelectorAll('[data-op-st]').forEach((b) => b.addEventListener('click', async () => { await updateRequest(b.dataset.id, { status: b.dataset.opSt }); showToast('Status updated!', 'ok'); location.reload(); }));
